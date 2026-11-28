@@ -6,7 +6,7 @@ MSML635 — Graduate Reinforcement Learning, University of Maryland. Team: Abhir
 
 ## Main findings
 
-1. **Frozen study:** Adaptive replacement alone did not show consistent superiority. Highest-Q replacement with a non-oracle margin loss (FABR v2) reduced unseen shield-off collisions from 75.0% to 3.4% across ten seeds. Navigation remained weak (8.5% success, 88.1% timeout). [Original results and reproduction](README_FROZEN.md).
+1. **Frozen study:** Adaptive replacement alone did not show consistent superiority. Highest-Q replacement with a non-oracle margin loss (FABR v2) reduced unseen shield-off collisions from 75.0% to 3.4% across ten seeds. Navigation remained weak (8.5% success, 88.1% timeout).
 2. **Exploratory extension:** Shared demonstration initialization, uniform simulator-state sampling, and goal-conditioned symmetry inference improve navigation. Under the extension's common evaluation protocol, adaptive FABR + margin reaches 83.56% of goals on 12 new maps, with 0.38% collisions. Fixed replacement with margin performs comparably. The paired analysis supports corrective feedback, not a claim of adaptive replacement superiority.
 3. **Literature-based comparisons:** An action-masking baseline and discrete adaptation of ADVICE (ECAI 2025) are evaluated with the extension's common neural backbone and inference protocol. ADVICE adaptation reaches 67.98% of goals with zero observed collisions; the three-seed success difference is not statistically conclusive. The adaptation uses a learned shield whereas our method receives exact safety information. This is not an exact reproduction or claim of overall SOTA superiority.
 
