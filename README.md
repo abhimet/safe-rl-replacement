@@ -54,6 +54,3 @@ The extension was developed after the original study; the original 110 checkpoin
 
 See [verification record](docs/VERIFICATION.md) for tests run on this consolidated version, including the complete frozen and extension benchmarks. See [extension reproduction](extensions/README.md) for optional training commands. Training is not necessary for the demos or verification.
 
-## Academic scope
-
-No planner or safety mask selects actions in shield-off evaluation. Shortest-path distances are used during training for shaping and common demonstration targets; the newer inference policy also uses spatial transformations and a corner-goal gating heuristic. The extension therefore is not from-scratch online RL. Cite the published mechanisms, describe adaptations, and disclose AI assistance as required by the course. The learned ADVICE shield is not included in the saved model artifact; only its shield-off learned Q-policy is reproduced here.
