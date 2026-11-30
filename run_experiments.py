@@ -38,7 +38,7 @@ from make_eval_scenarios import ROOT, V2_PATH, sha256
 from replacement import FEEDBACK_MODES, MARGIN_METHODS, METHODS
 from train import resolve_feedback_mode, train
 
-# Pooled reporting groups (docs/EVALUATION_PROTOCOL.md): never pool splits, and keep Spiral
+# Pooled reporting groups (docs/EXPERIMENTS.md#evaluation-protocol): never pool splits, and keep Spiral
 # separate because its paths are about 3x longer. Unseen maps are the headline; familiar and
 # clutter were used for tuning (TUNING_GROUPS).
 GROUPS = {

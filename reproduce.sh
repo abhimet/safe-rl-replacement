@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# One command for graders (laptop CPU, about 35-40 min in total):
+# One command for reproducing the study (laptop CPU, about 35-40 min in total):
 #
-#   ./grade.sh            # set up .venv, then: smoke tests, exact verification, quick sanity check
-#   ./grade.sh --no-quick # skip the 30-min retraining step
+#   ./reproduce.sh            # set up .venv, then: smoke tests, exact verification, quick sanity check
+#   ./reproduce.sh --no-quick # skip the 30-min retraining step
 #
 #   smoke   the full test suite (~1 min)
 #   verify  EXACT reproduction: re-evaluates every shipped final checkpoint (docs/results/v2/)
@@ -20,6 +20,10 @@ if [ ! -x .venv/bin/python ]; then
   if [ "$(uname -s)" = "Linux" ]; then  # avoid the multi-GB CUDA wheels; CPU is all we need
     .venv/bin/python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
   fi
+  .venv/bin/python -m pip install -r requirements.txt
+fi
+# Older environments may predate the required Gymnasium dependency.
+if ! .venv/bin/python -c "import gymnasium" >/dev/null 2>&1; then
   .venv/bin/python -m pip install -r requirements.txt
 fi
 export MPLCONFIGDIR="$PWD/.cache/matplotlib"

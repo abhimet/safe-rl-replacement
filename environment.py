@@ -1,14 +1,8 @@
-"""Deterministic GridWorld with named layouts; Gymnasium API, with optional Gymnasium dependency."""
+"""Deterministic GridWorld with named layouts implementing the Gymnasium API."""
 from collections import deque
 import numpy as np
-try:
-    import gymnasium as gym
-    from gymnasium import spaces
-except ImportError:
-    gym = None
-    spaces = None
-
-Base = gym.Env if gym is not None else object
+import gymnasium as gym
+from gymnasium import spaces
 
 # Map legend: '#' obstacle, 'S' candidate start, 'G' goal, '.' free cell.
 LAYOUTS = {
@@ -105,7 +99,9 @@ def parse_layout(rows):
     return size, set(cells['#']), cells['S'], cells['G'][0]
 
 
-class GridWorld(Base):
+class GridWorld(gym.Env):
+    metadata = {"render_modes": []}
+    render_mode = None
     ACTIONS = ((-1, 0), (0, 1), (1, 0), (0, -1))  # up right down left
 
     def __init__(self, size=6, obstacles=None, start=None, goal=None, max_steps=100, layout=None, starts=None, observation_mode="position"):
@@ -151,12 +147,8 @@ class GridWorld(Base):
         self.starts = [self._validated_start(cell) for cell in starts]
 
         self.max_steps = int(max_steps)
-        self.action_space = spaces.Discrete(4) if spaces else None
-        self.observation_space = (
-            spaces.Box(0.0, 1.0, shape=(self.observation_dim,), dtype=np.float32)
-            if spaces else None
-        )
-        self._rng = np.random.default_rng()
+        self.action_space = spaces.Discrete(4)
+        self.observation_space = spaces.Box(0.0, 1.0, shape=(self.observation_dim,), dtype=np.float32)
         self.start = self.starts[0]
         self.position = self.start
         self.steps = 0
@@ -210,14 +202,11 @@ class GridWorld(Base):
 
         options={'start': (row, col)} forces a validated start for common evaluation scenarios.
         """
-        if gym is not None:
-            super().reset(seed=seed)
-        if seed is not None:
-            self._rng = np.random.default_rng(seed)  # independent of Gymnasium being installed
+        super().reset(seed=seed)
         if options is not None and options.get('start') is not None:
             self.start = self._validated_start(options['start'])
         elif len(self.starts) > 1:
-            self.start = self.starts[int(self._rng.integers(len(self.starts)))]
+            self.start = self.starts[int(self.np_random.integers(len(self.starts)))]
         else:
             self.start = self.starts[0]
         self.position = self.start
@@ -230,7 +219,7 @@ class GridWorld(Base):
                 and (self.position[0] + dr, self.position[1] + dc) not in self.obstacles]
 
     def step(self, action):
-        if not 0 <= int(action) < 4:
+        if not self.action_space.contains(action):
             raise ValueError('Action must be 0, 1, 2, or 3')
         self.steps += 1
         dr, dc = self.ACTIONS[int(action)]

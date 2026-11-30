@@ -1,4 +1,4 @@
-"""Evaluate a trained checkpoint on the frozen scenario set (docs/EVALUATION_PROTOCOL.md).
+"""Evaluate a trained checkpoint on the frozen scenario set (docs/EXPERIMENTS.md#evaluation-protocol).
 
 Evaluation is greedy (argmax Q), with no exploration and the SHIELD OFF: the
 agent executes its own proposals, so a collision ends the episode. There is one

@@ -39,7 +39,7 @@ choices (read from docs/tuning/round1/selected.json, so it does not depend on re
   Nothing is selected by comparing methods with each other.
 
 Outputs: results/tuning[_r2]/<stage>/<trial>/<method>_seed<k>/, selected.json and log.json there,
-and docs/TUNING.md (every config of every round, with its scores). Round 2's --write-protocol
+and docs/tuning/TUNING.md (every config of every round, with its scores). Round 2's --write-protocol
 writes a proposal to configs/final_protocol.proposed.json; the frozen protocol is not touched.
 """
 import argparse
@@ -77,7 +77,7 @@ PROPOSED = Path("configs/final_protocol.proposed.json")
 ROOT = Path("results/tuning")
 ROOTS = {1: ROOT, 2: Path("results/tuning_r2")}
 ROUND1_RECORD = Path("docs/tuning/round1")  # committed copy of round 1's log.json and selected.json
-REPORT = Path("docs/TUNING.md")
+REPORT = Path("docs/tuning/TUNING.md")
 ROUND_NOTES = {
     1: "Round 1 (MacBook, M1, torch 2.15): navigation and budget for the spatial-feature network, "
        "then the method grids. Navigation kept a change if mean **familiar** success rose >= 2 pp.",
@@ -360,7 +360,7 @@ def write_protocol(selected, path=PROTOCOL, source=None, version=None):
     protocol["train"] = {**selected["train"], "steps": selected["steps"]}
     protocol["methods"]["value_penalty"] = selected["value_penalty"]
     protocol["methods"]["fabr_v2"] = selected["fabr_v2"]
-    protocol["note"] = ("DRAFT with tuned values from tune.py (see docs/TUNING.md); "
+    protocol["note"] = ("DRAFT with tuned values from tune.py (see docs/tuning/TUNING.md); "
                         "set frozen=true once approved. Final runs read ONLY from this file.")
     Path(path).write_text(json.dumps(protocol, indent=2) + "\n")
     load_protocol(path)  # still valid

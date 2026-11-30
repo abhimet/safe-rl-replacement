@@ -7,7 +7,7 @@ episode; `seed` is recorded only as metadata for reproducibility.
 Version 1 (frozen 2026-11-22) is kept byte-for-byte. Version 2 (frozen
 2026-11-23) is the official evaluation set: it adds the fixed random-obstacle
 holdout suite (configs/holdout_suite) and reclassifies `clutter` as
-development-inspected. See EVALUATION_PROTOCOL.md.
+development-inspected. See docs/EXPERIMENTS.md#evaluation-protocol.
 
     python make_eval_scenarios.py --version 2            # write evaluation_scenarios_v2.json
     python make_eval_scenarios.py --version 2 --check    # fail if the committed file drifted

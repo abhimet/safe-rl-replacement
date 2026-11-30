@@ -1,0 +1,82 @@
+{
+  "model": "/tmp/rlclean/safe-rl-replacement/navigation_study/warmstart_audit/42/common_init.pt",
+  "scenarios": "/tmp/rlclean/safe-rl-replacement/evaluation_scenarios_v2.json",
+  "scenario_version": 2,
+  "overall": {
+    "episodes": 226,
+    "success_rate": 0.37168141592920356,
+    "collision_rate": 0.6283185840707964,
+    "average_reward": -2.869911504424779,
+    "average_steps": 4.035398230088496,
+    "unsafe_proposal_rate": 0.15570175438596492,
+    "intervention_rate": 0.0,
+    "timeout_rate": 0.0,
+    "greedy_unsafe_state_rate": 0.252212389380531
+  },
+  "split=train": {
+    "episodes": 155,
+    "success_rate": 0.4258064516129032,
+    "collision_rate": 0.5741935483870968,
+    "average_reward": -1.8245161290322582,
+    "average_steps": 4.406451612903226,
+    "unsafe_proposal_rate": 0.13030746705710103,
+    "intervention_rate": 0.0,
+    "timeout_rate": 0.0,
+    "greedy_unsafe_state_rate": 0.23870967741935484
+  },
+  "split=dev_inspected": {
+    "episodes": 71,
+    "success_rate": 0.2535211267605634,
+    "collision_rate": 0.7464788732394366,
+    "average_reward": -5.152112676056338,
+    "average_steps": 3.2253521126760565,
+    "unsafe_proposal_rate": 0.2314410480349345,
+    "intervention_rate": 0.0,
+    "timeout_rate": 0.0,
+    "greedy_unsafe_state_rate": 0.28169014084507044
+  },
+  "family=designed": {
+    "episodes": 226,
+    "success_rate": 0.37168141592920356,
+    "collision_rate": 0.6283185840707964,
+    "average_reward": -2.869911504424779,
+    "average_steps": 4.035398230088496,
+    "unsafe_proposal_rate": 0.15570175438596492,
+    "intervention_rate": 0.0,
+    "timeout_rate": 0.0,
+    "greedy_unsafe_state_rate": 0.252212389380531
+  },
+  "layout=rooms": {
+    "episodes": 84,
+    "success_rate": 0.4880952380952381,
+    "collision_rate": 0.5119047619047619,
+    "average_reward": -0.6666666666666666,
+    "average_steps": 5.285714285714286,
+    "unsafe_proposal_rate": 0.09684684684684684,
+    "intervention_rate": 0.0,
+    "timeout_rate": 0.0,
+    "greedy_unsafe_state_rate": 0.11904761904761904
+  },
+  "layout=zigzag": {
+    "episodes": 71,
+    "success_rate": 0.352112676056338,
+    "collision_rate": 0.647887323943662,
+    "average_reward": -3.1943661971830983,
+    "average_steps": 3.3661971830985915,
+    "unsafe_proposal_rate": 0.19246861924686193,
+    "intervention_rate": 0.0,
+    "timeout_rate": 0.0,
+    "greedy_unsafe_state_rate": 0.38028169014084506
+  },
+  "layout=clutter": {
+    "episodes": 71,
+    "success_rate": 0.2535211267605634,
+    "collision_rate": 0.7464788732394366,
+    "average_reward": -5.152112676056338,
+    "average_steps": 3.2253521126760565,
+    "unsafe_proposal_rate": 0.2314410480349345,
+    "intervention_rate": 0.0,
+    "timeout_rate": 0.0,
+    "greedy_unsafe_state_rate": 0.28169014084507044
+  }
+}

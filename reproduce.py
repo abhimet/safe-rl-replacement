@@ -5,7 +5,7 @@
                                               # episode must match exactly                  (~8 min)
     python reproduce.py quick                 # SANITY CHECK of direction: retrain 5 headline
                                               # configs x 3 seeds; numbers will differ    (~30 min)
-    python reproduce.py smoke verify quick    # several commands run in order (grader path)
+    python reproduce.py smoke verify quick    # several commands run in order
 
     python reproduce.py tune                  # dev-map tuning that produced the protocol   (~1-1.5 h)
     python reproduce.py core --seeds 42 43 44 45 46   # the reported results, in seed batches
