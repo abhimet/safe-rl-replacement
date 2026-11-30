@@ -1,7 +1,5 @@
 # Learning-Aware Action Replacement for Reducing Shield Dependence in Reinforcement Learning
 
-MSML635 — University of Maryland
-
 Abhiram Metuku, Sai Malkireddy, Sriram Vema
 
 ## Quick start
