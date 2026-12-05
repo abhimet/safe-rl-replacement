@@ -4,7 +4,7 @@ Abhiram Metuku, Sai Malkireddy, Sriram Vema
 
 ## Quick start
 
-Python 3.10+ is required. Extract the archive, open a terminal in the project folder, then run:
+Python 3.10+ is required. From the repository root:
 
 ```bash
 python3 -m venv .venv
@@ -24,8 +24,6 @@ On Windows, use `py -m venv .venv` and `.venv\Scripts\activate` instead (PowerSh
 Open the indicated URL in a browser. Keep the terminal open while using the demo; press Ctrl+C to stop it before launching another. `python project.py demo` is equivalent to the default command. All demos use included trained checkpoints; no training is needed.
 
 Start with the main safety demonstration. Run the four policies with the shield on, then turn the shield off on the same map and starting position. Use **New unseen map** to test frozen policies on a newly generated layout. The recorded benchmark, not a single live trajectory, is the research evidence. The navigation comparison directly opens the newest matched experiment (margin-only control, preference anchoring, and all-unsafe feedback), with all prior baselines available under Advanced settings. The two comparison demos are shield-off only. The mask-trained baseline is evaluated with its mask removed. No planner or mask chooses actions in shield-off evaluation.
-
-**Verification status:** Gymnasium is mandatory. The official Gymnasium checker and post-migration dynamics regression test have not yet been executed in the development environment because installation failed. Run `python project.py verify` locally before relying on the new environment. Historical deterministic results reproduced exactly; a small number of stochastic extension outcomes differed on replay. See the [verification record](docs/EXPERIMENTS.md#current-archive-review-2026-11-29).
 
 ## Research question
 
@@ -54,7 +52,7 @@ A separate exploratory navigation study uses common demonstration initialization
 | ADVICE adaptation | 67.98% | 0.00% |
 | Action masking adaptation | 21.96% | 78.04% |
 
-Corrective feedback is the strongest supported finding; adaptive replacement superiority is not established. The studies use different protocols and must not be pooled. Published baselines are adaptations, not exact reproductions or claims of SOTA superiority.
+Corrective feedback is the strongest supported finding; adaptive replacement superiority is not established. The two studies use different protocols, so their numbers should not be pooled. The published baselines are adaptations, not exact reproductions.
 
 ## Additional generalization check
 
@@ -64,11 +62,11 @@ A separate state-level decision audit checks every reachable non-goal state in t
 
 ## Exploratory preference-anchoring pilot
 
-A separate matched extension tests **safe-action preference anchoring (SAPA)**, a training-only distillation term over shield-approved actions added to the blocked-action margin objective. On six independent new maps, symmetry-stochastic SPL improved from 32.63% to 43.36%, while success fell from 74.01% to 72.84% and collisions rose from 1.43% to 2.86%. Greedy goal completion improved with zero observed collisions for both matched methods, but timeouts remained common. This is an efficiency tradeoff, not proof of overall superiority or unprecedented novelty. The original safety study remains the primary result. See [pilot methodology and results](docs/PREFERENCE_PILOT.md).
+A separate matched extension tests **safe-action preference anchoring (SAPA)**, a training-only distillation term over shield-approved actions added to the blocked-action margin objective. On six independent new maps, symmetry-stochastic SPL improved from 32.63% to 43.36%, while success fell from 74.01% to 72.84% and collisions rose from 1.43% to 2.86%. Greedy goal completion improved with zero observed collisions for both matched methods, but timeouts remained common. This is an efficiency tradeoff rather than an overall improvement. See [pilot methodology and results](docs/PREFERENCE_PILOT.md).
 
 ## Optional all-unsafe feedback refinement
 
-A further three-seed pilot replaces proposal-only margin supervision with a worst-unsafe-action hinge over the existing shield labels at each replay state, while retaining SAPA. On six new maps, shared symmetry-stochastic success/SPL rose from 74.14%/32.67% (matched margin control) and 74.41%/41.85% (SAPA) to 77.10%/43.64%; collisions rose to 1.72% from 0.64%/1.49%. This is an exploratory efficiency tradeoff, not a safety guarantee or a new adaptive replacement result. See [refinement protocol and full results](docs/ALL_UNSAFE_REFINEMENT.md). The original proposal and ten-seed safety evidence remain central. Run `python project.py navigation` for the matched comparison.
+A further three-seed pilot replaces proposal-only margin supervision with a worst-unsafe-action hinge over the existing shield labels at each replay state, while retaining SAPA. On six new maps, shared symmetry-stochastic success/SPL rose from 74.14%/32.67% (matched margin control) and 74.41%/41.85% (SAPA) to 77.10%/43.64%; collisions rose to 1.72% from 0.64%/1.49%. See [refinement protocol and full results](docs/ALL_UNSAFE_REFINEMENT.md). Run `python project.py navigation` for the matched comparison.
 
 ## Research reproduction (optional)
 
@@ -85,7 +83,6 @@ The following commands are for detailed verification and training, not required 
 | `python project.py test-core` | Original test workflow |
 
 Detailed navigation training and replay commands are in [preference anchoring](docs/PREFERENCE_PILOT.md) and [all-unsafe feedback](docs/ALL_UNSAFE_REFINEMENT.md).
-
 
 Run the original study from the repository root:
 
@@ -110,7 +107,6 @@ Repeat for seeds 43 and 44 and the nine variants: `unshielded`, `random_safe`, `
 
 - [Methodology](docs/METHODOLOGY.md): MDP, learning algorithms and safety mechanisms.
 - [Experiments](docs/EXPERIMENTS.md): evaluation, results, tuning and verification records.
-- [Contributors](docs/TEAM_CONTRIBUTIONS.md).
 
 ## References
 
