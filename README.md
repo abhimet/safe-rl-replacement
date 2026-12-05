@@ -1,10 +1,17 @@
+
 # Learning-Aware Action Replacement for Reducing Shield Dependence in Reinforcement Learning
 
-Abhiram Metuku, Sai Malkireddy, Sriram Vema
+**Abhiram Metuku · Sai Malkireddy · Sriram Vema**
 
-## Quick start
+This project investigates how unsafe-action replacement strategies influence the safety learned by a reinforcement learning agent. Using Double DQN in a 10×10 GridWorld, we evaluate whether adaptive action replacement and intervention-conditioned corrective feedback can reduce dependence on a safety shield during deployment.
 
-Python 3.10+ is required. From the repository root:
+Our experiments compare fixed and adaptive replacement strategies, intervention penalties, corrective margin feedback, and adaptations of existing safe reinforcement learning methods.
+
+## Installation
+
+**Requirements:** Python 3.10+
+
+From the repository root:
 
 ```bash
 python3 -m venv .venv
@@ -12,104 +19,117 @@ source .venv/bin/activate
 python -m pip install -r requirements-navigation.txt
 ```
 
-On Windows, use `py -m venv .venv` and `.venv\Scripts\activate` instead (PowerShell: `.venv\Scripts\Activate.ps1`).
+For Windows, use `py -m venv .venv` and `.venv\Scripts\activate`.
 
-| Command | What it opens |
-|---|---|
-| `python project.py` | **Main safety demonstration** — [localhost:8772](http://127.0.0.1:8772) |
-| `python project.py compare` | **Published-method comparison** — [localhost:8773](http://127.0.0.1:8773) |
-| `python project.py navigation` | **Navigation improvement comparison** — [localhost:8774](http://127.0.0.1:8774) |
-| `python project.py verify` | Gymnasium API, reference dynamics, saved-model trajectory checks and original ten-seed evaluation (no training) |
+## Quick Start
 
-Open the indicated URL in a browser. Keep the terminal open while using the demo; press Ctrl+C to stop it before launching another. `python project.py demo` is equivalent to the default command. All demos use included trained checkpoints; no training is needed.
+Pretrained checkpoints are included in the repository. All interactive demonstrations can be run without retraining.
 
-Start with the main safety demonstration. Run the four policies with the shield on, then turn the shield off on the same map and starting position. Use **New unseen map** to test frozen policies on a newly generated layout. The recorded benchmark, not a single live trajectory, is the research evidence. The navigation comparison directly opens the newest matched experiment (margin-only control, preference anchoring, and all-unsafe feedback), with all prior baselines available under Advanced settings. The two comparison demos are shield-off only. The mask-trained baseline is evaluated with its mask removed. No planner or mask chooses actions in shield-off evaluation.
+| Command | Demonstration | URL |
+|---|---|---|
+| `python project.py` | Shield-on/off policy evaluation | http://localhost:8772 |
+| `python project.py compare` | Comparison with existing safety methods | http://localhost:8773 |
+| `python project.py navigation` | Navigation and corrective feedback comparison | http://localhost:8774 |
 
-## Research question
+Open the corresponding URL in a browser.
 
-How does the strategy used to replace unsafe actions during shielded RL affect the safety learned by the underlying policy, and can a learning-aware replacement strategy reduce eventual dependence on the shield compared with fixed replacement strategies and a fixed intervention penalty?
+The main demonstration allows users to compare trained policies with and without safety shielding under identical starting conditions. Select **New unseen map** to evaluate frozen policies on a newly generated environment.
 
-We use Double DQN in a 10×10 GridWorld and evaluate trained policies with the shield removed. The exact originally proposed random-safe/Highest-Q mixture (`adaptive_mix`) is included in the historical seven-method, ten-seed, 50,000-step comparisons. FABR refines that mixture with adaptive Boltzmann sampling. The later margin and SAPA experiments investigate limitations revealed by the original hypothesis; they do not replace it. See [proposal continuity and promised metrics](docs/EXPERIMENTS.md#continuity-with-the-submitted-proposal-and-interim-report).
+Press `Ctrl+C` to terminate the server before launching another demonstration.
 
-## Central contribution
+## Methodology
 
-An executed-transition-only shield can correct an action without directly correcting the agent's preference for the rejected action. Existing intervention-learning approaches also address this issue; our contribution is a specific margin-based modification and its controlled comparison with replacement and other feedback mechanisms. We investigate both **adaptive replacement** and **blocked-action margin feedback**, isolating their effects under matched conditions. The hinge loss ranks a blocked action below the highest-valued safe alternative by a margin, without observing the unsafe action's counterfactual outcome. The strongest supported result is the effect of corrective feedback, not adaptive replacement superiority. Double DQN is used because the four-action problem and margin objective are naturally value-based. See [research gap and related work](docs/METHODOLOGY.md#contribution-and-research-gap).
+The underlying agent uses Double DQN with an action-replacement safety shield. When the agent proposes an unsafe action, the shield selects a safe alternative before execution.
 
-## Results
+We investigate the following mechanisms:
 
-The original ten-seed study found that adaptive replacement alone did not consistently help. Adding margin feedback to Highest-Q reduced unseen-map collisions from 75.0% to 3.4%, although goal completion remained low (8.5%).
+- **Fixed Action Replacement:** Random-safe and Highest-Q replacement strategies.
+- **Adaptive Action Replacement (FABR):** Learning-aware Boltzmann sampling over safe replacement actions.
+- **Intervention Penalty:** Penalization of shield interventions during training.
+- **Corrective Margin Feedback:** A hinge-loss objective that explicitly ranks blocked unsafe actions below the highest-valued safe alternative.
+- **Safe-Action Preference Anchoring (SAPA):** A training-only objective that encourages useful preferences among shield-approved actions.
+- **All-Unsafe Feedback:** Extended margin supervision over unsafe actions identified by the shield.
 
-A separate exploratory navigation study uses common demonstration initialization, simulator-state sampling and symmetry-based inference. Results on 12 new maps (three seeds, shield off):
+Safety and navigation performance are evaluated using frozen policies with the shield removed. No external planner or action mask selects actions during evaluation.
 
-| Method | Success | Collision |
+## Experimental Results
+
+### Controlled Safety Evaluation
+
+The original controlled experiment evaluates replacement and feedback strategies across ten training seeds using 50,000 training steps.
+
+Adding corrective margin feedback to Highest-Q replacement reduced unseen-map collisions from **75.0% to 3.4%**. Goal completion remained limited to 8.5%, motivating further investigation of navigation performance.
+
+### Navigation Evaluation
+
+A separate exploratory experiment incorporates demonstration-based initialization, simulator-state sampling, and symmetry-based inference.
+
+The following results are obtained across 12 unseen layouts and three training seeds with the shield removed.
+
+| Method | Success ↑ | Collision ↓ |
 |---|---:|---:|
+| Unshielded | 68.26% | 0.00% |
 | Highest-Q | 21.27% | 78.72% |
 | FABR | 21.18% | 78.80% |
-| Highest-Q + margin | 83.39% | 0.33% |
-| FABR + margin | 83.56% | 0.38% |
-| Random-safe + margin | 85.16% | 0.26% |
-| Unshielded | 68.26% | 0.00% |
-| ADVICE adaptation | 67.98% | 0.00% |
-| Action masking adaptation | 21.96% | 78.04% |
+| Highest-Q + Margin | 83.39% | 0.33% |
+| FABR + Margin | 83.56% | 0.38% |
+| Random-Safe + Margin | 85.16% | 0.26% |
+| ADVICE Adaptation | 67.98% | 0.00% |
+| Action Masking Adaptation | 21.96% | 78.04% |
 
-Corrective feedback is the strongest supported finding; adaptive replacement superiority is not established. The two studies use different protocols, so their numbers should not be pooled. The published baselines are adaptations, not exact reproductions.
+### Generalization
 
-## Additional generalization check
+On six additional unseen layouts, Highest-Q + Margin and FABR + Margin achieved success rates of 76.66% and 76.05%, respectively, with collision rates below 0.5%.
 
-On six more unseen maps (three denser layouts), frozen Highest-Q + margin and FABR + margin reached 76.66% and 76.05% success with 0.46% and 0.40% collisions, respectively. A separately recreated pretraining-only diagnostic reached 26.36% success and 72.89% collisions. The original initialization checkpoints were unavailable, so this is not an exact paired warmstart ablation. No existing policies were retrained. Results include all eleven existing baselines and both matched-temperature inference modes. See [Experiments](docs/EXPERIMENTS.md#additional-frozen-policy-generalization-audit).
+A state-level decision audit further demonstrated that corrective margin feedback reduced greedy unsafe-action selection from approximately 20% to 0.10%.
 
-A separate state-level decision audit checks every reachable non-goal state in the six-map suite. With the original Q network (no symmetry), the greedy unsafe-action rate is 20.44% for Highest-Q and 0.10% with margin; the adaptive counterpart is 20.82% versus 0.10%. This measures safety preference directly, without conflating it with navigation timeouts. The unshielded and ADVICE controls have zero observed greedy unsafe choices on this suite. See [decision audit](docs/EXPERIMENTS.md#state-level-decision-audit).
+### Findings
 
-## Exploratory preference-anchoring pilot
+Corrective margin feedback consistently improves independently learned safety across replacement strategies. Adaptive replacement alone does not establish superiority over fixed replacement.
 
-A separate matched extension tests **safe-action preference anchoring (SAPA)**, a training-only distillation term over shield-approved actions added to the blocked-action margin objective. On six independent new maps, symmetry-stochastic SPL improved from 32.63% to 43.36%, while success fell from 74.01% to 72.84% and collisions rose from 1.43% to 2.86%. Greedy goal completion improved with zero observed collisions for both matched methods, but timeouts remained common. This is an efficiency tradeoff rather than an overall improvement. See [pilot methodology and results](docs/PREFERENCE_PILOT.md).
+Exploratory preference-anchoring and all-unsafe feedback experiments demonstrate potential improvements in navigation efficiency, with accompanying safety and completion tradeoffs.
 
-## Optional all-unsafe feedback refinement
+The controlled and exploratory navigation studies use distinct experimental protocols. Existing safety-method baselines are evaluated as adaptations rather than exact reproductions.
 
-A further three-seed pilot replaces proposal-only margin supervision with a worst-unsafe-action hinge over the existing shield labels at each replay state, while retaining SAPA. On six new maps, shared symmetry-stochastic success/SPL rose from 74.14%/32.67% (matched margin control) and 74.41%/41.85% (SAPA) to 77.10%/43.64%; collisions rose to 1.72% from 0.64%/1.49%. See [refinement protocol and full results](docs/ALL_UNSAFE_REFINEMENT.md). Run `python project.py navigation` for the matched comparison.
+## Reproducibility
 
-## Research reproduction (optional)
+Verify the Gymnasium environment, reference dynamics, saved-model trajectories, and original ten-seed evaluation:
 
-The following commands are for detailed verification and training, not required for the demonstrations.
+```bash
+python project.py verify
+```
 
-| Command | Purpose |
+Individual evaluation and verification commands:
+
+| Command | Description |
 |---|---|
-| `python project.py check-gym` | Gymnasium API and dynamics parity |
-| `python project.py check` | Archived artifact integrity and safety trajectories |
-| `python project.py verify-core-fast` | Original saved-model evaluation |
-| `python project.py verify-extension` | Full navigation replay; reports numerical differences |
-| `python project.py verify-generalization` | Six-map audit replay |
-| `python project.py audit-decisions` | State-level unsafe preference audit |
-| `python project.py test-core` | Original test workflow |
+| `python project.py check-gym` | Environment and dynamics validation |
+| `python project.py verify-core-fast` | Original controlled evaluation |
+| `python project.py verify-navigation` | Navigation benchmark evaluation |
+| `python project.py verify-generalization` | Additional unseen-layout evaluation |
+| `python project.py audit-decisions` | State-level safety evaluation |
+| `python project.py test-core` | Core test suite |
 
-Detailed navigation training and replay commands are in [preference anchoring](docs/PREFERENCE_PILOT.md) and [all-unsafe feedback](docs/ALL_UNSAFE_REFINEMENT.md).
+These commands use included checkpoints and do not require retraining.
 
-Run the original study from the repository root:
+## Training
 
-```bash
-bash reproduce.sh --no-quick  # tests and saved-model evaluation
-bash reproduce.sh             # additionally retrains a small sanity-check tier
-python reproduce.py core      # full original training protocol
-```
-
-For the navigation study, train one variant and the published-method adaptations with a common initialization:
+To reproduce the original controlled training protocol:
 
 ```bash
-OUT="$PWD/results/navigation_retrain"
-python project.py train-extension --method fabr_margin --seed 42 --output "$OUT"
-python navigation_study/advice_baseline.py train --seed 42 --init "$OUT/warm_seed42/common_init.pt" --out "$OUT/advice_seed42.pt"
-python navigation_study/masking_baseline.py --train 42 --init "$OUT/warm_seed42/common_init.pt" --out "$OUT/mask_seed42.pt"
+python reproduce.py core
 ```
 
-Repeat for seeds 43 and 44 and the nine variants: `unshielded`, `random_safe`, `value_penalty`, `highest_q`, `fabr`, `highest_q_margin`, `fabr_margin`, `random_safe_margin`, `fabr_fixed_margin`. The initialization is reused within each seed. These commands save individual new models, not replacements for the shipped checkpoint bundles. Fresh training can produce different weights across platforms. `python project.py verify-navigation` reproduces the earlier navigation benchmark from saved weights.
+To run the original tests and saved-model evaluation:
 
-## Documentation
+```bash
+bash reproduce.sh --no-quick
+```
 
-- [Methodology](docs/METHODOLOGY.md): MDP, learning algorithms and safety mechanisms.
-- [Experiments](docs/EXPERIMENTS.md): evaluation, results, tuning and verification records.
+To train a navigation variant:
 
-## References
+```bash
+python project.py train-extension --method fabr_margin --seed 42 --output results/navigation_retrain
+```
 
-- Alshiekh et al., Safe Reinforcement Learning via Shielding (2018).
-- Bethell et al., Safe Reinforcement Learning in Black-Box Environments via Adaptive Shielding (2025).
-- Further references and adaptation details are in the methodology and experiments documents.
+Full retraining is optional. Newly trained models may differ numerically across hardware platforms and software environments.
