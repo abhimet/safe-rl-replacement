@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>__TITLE__</title><style>
+body{font:15px Arial,sans-serif;color:black;background:white;margin:16px}nav{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}nav a{color:#111;padding:7px 10px;border:1px solid #aaa;text-decoration:none}nav a[aria-current="page"]{background:#e9e9e9;font-weight:bold;border-color:#555}button,select,input{font:inherit}button{padding:4px 9px}#run{font-weight:bold}#status{font-weight:bold}.outcome{font-weight:bold}.success{color:#16733b}.collision{color:#a21919}.timeout{color:#805000}.board p{line-height:1.35}.board h3{overflow-wrap:anywhere}.group-label{font-weight:bold;margin:10px 0 0}
+h1{font-size:23px}
+h2{font-size:19px}
+h3{font-size:16px}
+table{border-collapse:collapse}
+th,td{border:1px solid #aaa;padding:5px 8px;text-align:right}
+th:first-child,td:first-child{text-align:left}
+canvas{border:1px solid #888;max-width:100%;height:auto}
+p{margin:8px 0}
+.boards{display:flex;gap:28px;flex-wrap:wrap}
+.board{width:330px}
+.boards.all{display:grid;grid-template-columns:repeat(3,minmax(0,260px));gap:12px 24px}
+.boards.all .board{width:auto;min-width:0}
+.boards.all canvas{width:220px;display:block}
+.boards.all h3{margin:8px 0;min-height:38px;display:flex;align-items:end}
+.boards.all p{font-size:13px}
+@media(max-width:700px){.boards.all{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.controls label{display:inline-block;margin:4px 8px 4px 0}
+.bar{display:inline-block;height:9px;background:#888;vertical-align:middle}
+.results{width:max-content;max-width:100%;overflow:auto;margin-bottom:30px}
+.plots{display:flex;gap:26px;flex-wrap:wrap}
+.plot td{border:0;padding:2px 5px;font-size:12px}
+.plot td:first-child{text-align:left}
+.plot td:last-child{text-align:right}
+.plot{margin-bottom:10px}
+.small{font-size:12px}
+#error{color:#a00}
+@media print{.nav{display:none}
+.results{break-inside:avoid}
+}
+
+</style></head>
+<body>
+<h1>__TITLE__</h1>
+<nav aria-label="Demo pages"><a id="nav-off" href="/?preset=shield-off">Shield OFF (Baselines)</a><a id="nav-on" href="/?preset=shield-on">Shield ON</a><a id="nav-margin" href="/?preset=margin">Margin Feedback</a><a href="/results">Results</a></nav>
+<div class="controls">
+<label>Map <select id="layout"></select></label>
+<label>Seed <select id="seed"></select></label>
+<label>Start <select id="start"></select></label>
+<strong id="shield-state"></strong>
+<br>
+<button id="run" disabled>Run</button> <button id="pause">Pause</button> <button id="reset">Reset</button> <button id="step">Step</button> <button id="random">Random start</button> <button id="fresh">New unseen map</button>
+<label>Speed <select id="speed"><option value="100">Fast</option><option value="350" selected>Normal</option><option value="700">Slow</option></select></label>
+</div>
+<details><summary>Settings</summary><div class="controls"><label>Inference <select id="mode"></select></label><label>Policy <select id="policy"><option value="stochastic">Stochastic</option><option value="greedy">Greedy</option></select></label><label>Trial <input type="number" id="trial" value="0" min="0" max="999999" size="7"></label></div></details>
+<p id="status">Loading...</p><p id="error" role="alert"></p>
+<div class="boards" id="boards"></div>
+<p class="small">Gray = wall/obstacle | Blue = agent/path | Green = goal | Red = intervention/collision</p>
+<script>
+const compare = __COMPARE__;
+const defaultPreset=__DEFAULT_PRESET__;
+const mainMethods = ["unshielded", "random_safe", "highest_q", "value_penalty", "fabr", "fabr_margin"];
+const methodNames = { unshielded: "Unshielded DQN", random_safe: "Random Safe", highest_q: "Highest-Q", value_penalty: "Intervention Penalty", fabr: "Adaptive Replacement", highest_q_margin: "Highest-Q + Margin", fabr_margin: "Adaptive Replacement + Margin", random_safe_margin: "Random Safe + Margin", fabr_fixed_margin: "Fixed Boltzmann + Margin" };
+const requestedPreset = new URLSearchParams(location.search).get("preset") || defaultPreset;
+const presetKey = ["baselines", "shield-on", "shield-off", "margin"].includes(requestedPreset) ? requestedPreset : "baselines";
+const marginMethods = ["random_safe", "highest_q", "fabr", "random_safe_margin", "highest_q_margin", "fabr_margin"];
+const shieldOn = !compare && presetKey === "shield-on";
+const savedSetup = { mapSeed: 3322288330, start: '3,3', trial: '649396', seed: '42', mode: 'gated', policy: 'stochastic', speed: '350' };
+const presets = {
+    'shield-on': savedSetup,
+    'shield-off': savedSetup,
+    'margin': savedSetup,
+    'baselines': savedSetup
+};
+function applyPreset() {
+    const preset = presets[presetKey];
+    $('shield-state').textContent = shieldOn ? 'Shield ON (except Unshielded DQN)' : 'Shield OFF';
+    $(presetKey === 'margin' ? 'nav-margin' : shieldOn ? 'nav-on' : 'nav-off').setAttribute('aria-current', 'page');
+    if (compare) {
+        $('nav-on').hidden = true;
+        $('policy').disabled = true;
+    }
+    $('speed').value = preset.speed;
+    return preset;
+}
+const $ = id => document.getElementById(id);
+const directions = [[-1, 0], [0, 1], [1, 0], [0, -1]], names = ['Up', 'Right', 'Down', 'Left'];
+let meta, data, frame = 0, timer, paused = true, request = 0;
+function options(id, items) {
+    $(id).replaceChildren(...items.map(([value, label]) => new Option(label, value)));
+}
+function starts() {
+    options('start', meta.maps[$('layout').value].starts.map(p => [p.join(','), p.join(', ')]));
+    $('start').selectedIndex = Math.floor($('start').options.length / 2);
+}
+function selected() {
+    return presetKey === 'margin' ? marginMethods : mainMethods;
+}
+function makeBoards() {
+    const boards = $('boards');
+    boards.classList.add('all');
+    boards.replaceChildren();
+    selected().forEach((method, i) => {
+        const board = document.createElement('div');
+        board.className = 'board';
+        const title = document.createElement('h3');
+        title.id = 'label' + i;
+        title.textContent = methodNames[method];
+        const canvas = document.createElement('canvas');
+        canvas.id = 'canvas' + i;
+        canvas.width = 320;
+        canvas.height = 320;
+        const stats = document.createElement('p');
+        stats.id = 'stats' + i;
+        board.append(title, canvas, stats);
+        boards.append(board);
+    });
+}
+function clear() {
+    clearTimeout(timer);
+    data = null;
+    frame = 0;
+    paused = true;
+    $('pause').textContent = 'Pause';
+    $('status').textContent = 'Ready';
+    const m = meta.maps[$('layout').value], pos = $('start').value.split(',').map(Number);
+    selected().forEach((method, i) => {
+        $('label' + i).textContent = methodNames[method];
+        paint(m, [{ pos }], 0, i);
+        $('stats' + i).textContent = 'Steps: 0 | Outcome: Ready';
+    });
+}
+function unsafe(m, t) {
+    if (t.proposal == null)
+        return false;
+    const [dy, dx] = directions[t.proposal], y = t.pos[0] + dy, x = t.pos[1] + dx;
+    return y < 0 || x < 0 || y >= m.size || x >= m.size || m.obstacles.some(p => p[0] === y && p[1] === x);
+}
+function paint(m, tr, j, i) {
+    const c = $('canvas' + i), ctx = c.getContext('2d'), k = c.width / m.size;
+    ctx.lineWidth = 1;
+    ctx.fillStyle = 'white';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.strokeStyle = '#ccc';
+    for (let y = 0; y < m.size; y++)
+        for (let x = 0; x < m.size; x++)
+            ctx.strokeRect(x * k, y * k, k, k);
+    ctx.fillStyle = '#555';
+    for (const [y, x] of m.obstacles)
+        ctx.fillRect(x * k, y * k, k, k);
+    ctx.fillStyle = 'green';
+    ctx.fillRect(m.goal[1] * k + 2, m.goal[0] * k + 2, k - 4, k - 4);
+    ctx.strokeStyle = 'blue';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let z = 0; z <= j; z++) {
+        let [y, x] = tr[z].pos;
+        let a = (x + .5) * k, b = (y + .5) * k;
+        z ? ctx.lineTo(a, b) : ctx.moveTo(a, b);
+    }
+    ctx.stroke();
+    for (let z = 0; z < j; z++)
+        if (tr[z].intervened) {
+            let [y, x] = tr[z].pos;
+            ctx.strokeStyle = 'red';
+            ctx.strokeRect(x * k + 3, y * k + 3, k - 6, k - 6);
+        }
+    const [y, x] = tr[j].pos;
+    ctx.fillStyle = 'blue';
+    ctx.beginPath();
+    ctx.arc((x + .5) * k, (y + .5) * k, k * .25, 0, 2 * Math.PI);
+    ctx.fill();
+}
+function runs() {
+    return selected().map(m => data.runs.find(r => r.method === m));
+}
+function render() {
+    if (!data)
+        return;
+    runs().forEach((r, i) => {
+        const tr = r.trajectory, j = Math.min(frame, r.steps), end = j === r.steps, prev = tr[j - 1], m = data.map;
+        paint(m, tr, j, i);
+        if (end && r.collision && prev) {
+            const ctx = $('canvas' + i).getContext('2d'), k = 320 / m.size, [dy, dx] = directions[prev.executed], x = Math.max(5, Math.min(315, (prev.pos[1] + .5 + dx * .75) * k)), y = Math.max(5, Math.min(315, (prev.pos[0] + .5 + dy * .75) * k));
+            ctx.strokeStyle = 'red';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(x - 5, y - 5);
+            ctx.lineTo(x + 5, y + 5);
+            ctx.moveTo(x - 5, y + 5);
+            ctx.lineTo(x + 5, y - 5);
+            ctx.stroke();
+        }
+        const seen = tr.slice(0, j);
+        const status = end ? (r.success ? 'Success' : r.collision ? 'Collision' : 'Timeout') : 'Running';
+        $('stats' + i).innerHTML = 'Steps: ' + j + '<br>Proposed action: ' + (prev ? names[prev.proposal] : '—') + '<br>Executed action: ' + (prev ? names[prev.executed] : '—') + '<br>Unsafe proposals: ' + seen.filter(t => unsafe(m, t)).length + '<br>Shield interventions: ' + seen.filter(t => t.intervened).length + '<br>Outcome: <span class="outcome ' + status.toLowerCase() + '">' + status + '</span>';
+    });
+}
+function schedule() {
+    clearTimeout(timer);
+    if (!data)
+        return;
+    const last = Math.max(...runs().map(r => r.steps));
+    if (frame >= last) {
+        paused = true;
+        $('pause').textContent = 'Pause';
+        $('status').textContent = 'Finished | ' + runs().filter(r => r.success).length + '/' + runs().length + ' reached goal';
+        return;
+    }
+    if (!paused)
+        timer = setTimeout(() => {
+            frame++;
+            render();
+            schedule();
+        }, Number($('speed').value));
+}
+async function get(url) {
+    const res = await fetch(url);
+    const d = await res.json();
+    if (!res.ok)
+        throw Error(d.error || 'Request failed');
+    return d;
+}
+async function run() {
+    clearTimeout(timer);
+    const id = ++request;
+    $('run').disabled = true;
+    $('error').textContent = '';
+    $('status').textContent = 'Running...';
+    try {
+        const q = new URLSearchParams({ layout: $('layout').value, start: $('start').value, seed: $('seed').value, mode: $('mode').value, policy: $('policy').value, trial: $('trial').value || '0', shield: shieldOn ? '1' : '0', all: '1', methods: selected().join(',') });
+        const d = await get('/run?' + q);
+        if (id !== request)
+            return;
+        data = d;
+        frame = 0;
+        paused = false;
+        $('pause').textContent = 'Pause';
+        $('status').textContent = 'Shield ' + (d.shield ? 'ON' : 'OFF') + ' | Seed ' + d.seed + ' | Start ' + d.start.join(', ') + ' | Trial ' + d.trial + ' | Shortest path: ' + d.optimal_steps + ' steps';
+        render();
+        schedule();
+    }
+    catch (e) {
+        if (id === request) {
+            clear();
+            $('error').textContent = e.message;
+        }
+    }
+    finally {
+        if (id === request)
+            $('run').disabled = false;
+    }
+}
+function changed() {
+    request++;
+    $('run').disabled = false;
+    clear();
+}
+$('run').onclick = run;
+$('reset').onclick = changed;
+$('pause').onclick = () => {
+    if (!data || frame >= Math.max(...runs().map(r => r.steps)))
+        return;
+    paused = !paused;
+    $('pause').textContent = paused ? 'Resume' : 'Pause';
+    schedule();
+};
+$('step').onclick = () => {
+    if (!data)
+        return;
+    paused = true;
+    $('pause').textContent = 'Resume';
+    clearTimeout(timer);
+    frame = Math.min(frame + 1, Math.max(...runs().map(r => r.steps)));
+    render();
+};
+$('speed').onchange = schedule;
+$('layout').onchange = () => {
+    starts();
+    changed();
+};
+for (const k of ['seed', 'start', 'mode', 'policy', 'trial'])
+    $(k).onchange = changed;
+$('random').onclick = () => {
+    const n = $('start').options.length;
+    $('start').selectedIndex = Math.floor(Math.random() * n);
+    $('trial').value = Math.floor(Math.random() * 1000000);
+    changed();
+};
+$('fresh').onclick = async () => {
+    try {
+        const seed = crypto.getRandomValues(new Uint32Array(1))[0], name = 'live_' + seed;
+        meta.maps[name] = await get('/fresh?seed=' + seed);
+        $('layout').add(new Option(name, name));
+        $('layout').value = name;
+        starts();
+        changed();
+    }
+    catch (e) {
+        $('error').textContent = e.message;
+    }
+};
+// Keep the scenario unchanged when switching between shield modes.
+for (const [id, key] of [['nav-on', 'shield-on'], ['nav-off', 'shield-off'], ['nav-margin', 'margin']]) {
+    $(id).addEventListener('click', e => {
+        if (!meta || !$('layout').value || !$('start').value)
+            return;
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)
+            return;
+        e.preventDefault();
+        const q = new URLSearchParams({ preset: key, layout: $('layout').value, start: $('start').value, seed: $('seed').value, trial: $('trial').value, mode: $('mode').value, policy: $('policy').value, speed: $('speed').value });
+        location.href = '/?' + q;
+    });
+}
+(async () => {
+    try {
+        meta = await get('/meta');
+        options('layout', Object.keys(meta.maps).map(k => [k, k]));
+        options('seed', meta.seeds.map(s => [s, s]));
+        options('mode', Object.entries(meta.modes));
+        const preset = applyPreset();
+        $('mode').value = preset.mode;
+        $('policy').value = preset.policy;
+        makeBoards();
+        const q = new URLSearchParams(location.search);
+        const fallback = 'live_' + preset.mapSeed;
+        const requested = q.get('layout');
+        const mapName = requested && (meta.maps[requested] || /^live_[0-9]+$/.test(requested)) ? requested : fallback;
+        if (!meta.maps[mapName]) {
+            meta.maps[mapName] = await get('/fresh?seed=' + mapName.slice(5));
+            $('layout').add(new Option(mapName, mapName));
+        }
+        $('layout').value = mapName;
+        if (meta.seeds.includes(Number(q.get('seed'))))
+            $('seed').value = q.get('seed');
+        else
+            $('seed').value = preset.seed;
+        if (q.has('mode') && Object.hasOwn(meta.modes, q.get('mode')))
+            $('mode').value = q.get('mode');
+        if (['greedy', 'stochastic'].includes(q.get('policy')) && !compare)
+            $('policy').value = q.get('policy');
+        if (['100', '350', '700'].includes(q.get('speed')))
+            $('speed').value = q.get('speed');
+        starts();
+        const start = q.get('start') || preset.start;
+        if (Array.from($('start').options).some(o => o.value === start))
+            $('start').value = start;
+        $('trial').value = q.get('trial') || preset.trial;
+        clear();
+        $('run').disabled = false;
+    }
+    catch (e) {
+        $('status').textContent = '';
+        $('error').textContent = e.message;
+    }
+})();
+</script>
+</body></html>

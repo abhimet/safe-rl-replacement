@@ -112,7 +112,7 @@ if __name__ == "__main__":
     p.add_argument("--layout", default="pillars", help="Any layout in evaluation_scenarios_v2.json")
     p.add_argument("--start", type=int, nargs=2, default=[9, 0], metavar=("ROW", "COL"))
     p.add_argument("--mode", default=None,
-                   help="Feedback mode folder of a protocol output (results/<tier>/<mode>/runs); "
+                   help = "Feedback mode folder of a protocol output (results/<tier>/<mode>/runs); "
                         "unshielded is always read from 'none'")
     p.add_argument("--output", default=None, help="Output path without extension")
     args = p.parse_args()

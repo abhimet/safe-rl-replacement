@@ -103,7 +103,7 @@ def test_counterfactual_collision_is_stored_for_each_intervention(tmp_path, monk
     tiny("highest_q", tmp_path)
     rows = list(csv.DictReader((tmp_path / "highest_q_seed0.csv").open()))
     interventions = sum(int(r["interventions"]) for r in rows)
-    counterfactual = [s for s in stored if s[2] and s[3] and -10 <= s[1] <= -6]  # -10 + shaping in [0, 4]
+    counterfactual = [s for s in stored if s[2] and s[3] and - 10 <= s[1] <= -6]  # -10 + shaping in [0, 4]
     assert interventions > 0 and len(stored) == 150 + interventions
     assert len(counterfactual) >= interventions
 

@@ -80,7 +80,6 @@ def ci95(values):
 # ---- one run ----
 
 def run_matches(summary, method, kwargs, protocol_sha256=None):
-    """Does a finished run's summary match these settings? Old summaries count as defaults."""
     config = summary["config"]
     found = {**config, "steps": summary["steps"]}
     found.setdefault("feedback_mode", "cf" if config.get("collision_feedback", True) else "none")
@@ -98,7 +97,6 @@ def run_paths(root, method, seed):
 
 
 def finished_run(root, method, seed, kwargs, protocol_sha256=None):
-    """(summary, evaluation) of a matching finished run, None if there is none."""
     directory, summary_path, eval_path = run_paths(root, method, seed)
     if not (summary_path.exists() and eval_path.exists()):
         return None
@@ -122,7 +120,7 @@ def run_one(root, method, seed, kwargs, protocol_sha256=None, scenarios=V2_PATH)
 
 
 def run_all(tasks, jobs=1):
-    """tasks: [(root, method, seed, kwargs, protocol_sha256, scenarios)]; results keep task order."""
+    # tasks: [(root, method, seed, kwargs, protocol_sha256, scenarios)]; results keep task order.
     if jobs > 1 and len(tasks) > 1:
         with ProcessPoolExecutor(max_workers=jobs) as pool:
             return list(pool.map(run_one, *zip(*tasks)))
@@ -132,11 +130,10 @@ def run_all(tasks, jobs=1):
 # ---- tables ----
 
 def group_rows(identity, seed, summary, result):
-    """One row per layout and per pooled group, weighting layouts by scenario count.
-
-    ``identity`` holds the columns that name the run, e.g. {"method": ...}; a plain string
-    is taken as the method.
-    """
+    # One row per layout and per pooled group, weighting layouts by scenario count.
+    #
+    # ``identity`` holds the columns that name the run, e.g. {"method": ...}; a plain string
+    # is taken as the method.
     if isinstance(identity, str):
         identity = {"method": identity}
     training = {f"train_{k}": "" if summary["training"].get(k) is None else summary["training"][k]
@@ -176,7 +173,7 @@ def aggregate(rows):
 
 
 def paired(rows, reference="fabr", key="method"):
-    """reference minus every other value of ``key``, paired by seed."""
+    # reference minus every other value of ``key``, paired by seed.
     index = {(r[key], r["seed"], r["group"]): r for r in rows}
     out = []
     for name in dict.fromkeys(r[key] for r in rows):
@@ -224,7 +221,7 @@ def print_table(agg):
 
 
 def write_tables(root, rows, references):
-    """per_seed / aggregate / paired CSVs. references: [(reference, rows subset)]."""
+    # per_seed / aggregate / paired CSVs. references: [(reference, rows subset)].
     write_csv(root / "per_seed.csv", rows)
     agg = aggregate(rows)
     write_csv(root / "aggregate.csv", agg)
@@ -240,7 +237,7 @@ def write_tables(root, rows, references):
 # ---- protocol (final runs) ----
 
 def parse_config(name):
-    """'method@mode' (or 'unshielded') -> (method, mode)."""
+    # 'method@mode' (or 'unshielded') -> (method, mode).
     method, _, mode = name.partition("@")
     if method not in METHODS:
         raise ValueError(f"Unknown method in config {name!r}")
@@ -259,7 +256,6 @@ def config_name(method, mode):
 
 
 def load_protocol(path):
-    """Read and validate a protocol file. Returns (protocol, sha256 of the file)."""
     raw = Path(path).read_bytes()
     protocol = json.loads(raw)
     for field in ("frozen", "scenarios", "train", "methods", "tiers", "metrics"):
@@ -288,7 +284,6 @@ def load_protocol(path):
 
 
 def protocol_kwargs(protocol, method, mode, fixed_beta=None):
-    """train() settings for one config, taken only from the protocol."""
     kwargs = dict(protocol["train"])
     params = protocol["methods"].get("fabr_v2" if method in MARGIN_METHODS else method, {})
     kwargs.update({k: v for k, v in params.items() if k != "fixed_beta"})
@@ -304,7 +299,6 @@ def protocol_kwargs(protocol, method, mode, fixed_beta=None):
 
 
 def run_protocol(protocol_path, tier, output=None, seeds=None, jobs=1):
-    """Run one tier of a protocol file. The protocol is the only source of training settings."""
     protocol, digest = load_protocol(protocol_path)
     if not protocol["frozen"]:
         print(f"WARNING: {protocol_path} is a DRAFT (frozen=false); these are not final results.",
@@ -373,7 +367,6 @@ def run_protocol(protocol_path, tier, output=None, seeds=None, jobs=1):
 
 def run_experiments(output="results/final", steps=50000, seeds=(42, 43, 44), methods=LEGACY_METHODS,
                     fixed_beta=None, pool_size=100, collision_feedback=True, jobs=1, feedback_mode=None):
-    """One feedback setting for every method (how the v1 results were produced)."""
     methods = tuple(methods)
     if any(m not in METHODS for m in methods) or len(set(methods)) != len(methods):
         raise ValueError(f"methods must be distinct names from {METHODS}")
@@ -438,7 +431,7 @@ if __name__ == "__main__":
         run_protocol(args.protocol, args.tier, args.output, args.seeds, args.jobs)
     else:
         run_experiments(output=args.output or "results/final", steps=args.steps or 50000,
-                        seeds=args.seeds or [42, 43, 44], methods=args.methods or LEGACY_METHODS,
-                        fixed_beta=args.fixed_beta, pool_size=args.pool_size or 100,
-                        collision_feedback=args.collision_feedback is not False,
+                        seeds = args.seeds or [42, 43, 44], methods = args.methods or LEGACY_METHODS,
+                        fixed_beta = args.fixed_beta, pool_size = args.pool_size or 100,
+                        collision_feedback = args.collision_feedback is not False,
                         jobs=args.jobs, feedback_mode=args.feedback_mode)

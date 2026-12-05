@@ -13,6 +13,7 @@ import numpy as np
 import torch
 from torch import nn
 import navigation_training as r
+from navigation_study import demo as demo_ui
 BASE = Path(__file__).resolve().parent
 RESULTS = BASE / 'symmetry_policy_results.csv'
 TEST_SEED = 20261201
@@ -21,7 +22,6 @@ MODE_LABELS = {'original': 'Original Q (T=0.10)', 'matched_original': 'Original 
 REPEATS = 5
 
 def transform_observation(x, flip, k):
-    """Transform positions, occupancy and action indices in the same coordinate frame."""
     size = int((x.shape[1] - 4) ** 0.5)
     pos = x[:, :4].reshape(-1, 2, 2)
     walls = x[:, 4:].reshape(-1, size, size)
@@ -37,7 +37,7 @@ def transform_observation(x, flip, k):
     return (torch.cat((pos.reshape(-1, 4), walls.reshape(-1, size * size)), 1), perm)
 
 class SymmetricQ(nn.Module):
-    """Average neural Q predictions after undoing each action permutation."""
+    # Average neural Q predictions after undoing each action permutation.
 
     def __init__(self, base):
         super().__init__()
@@ -52,11 +52,10 @@ class SymmetricQ(nn.Module):
         return q[0] if single else q
 
 class GoalConditionedQ(nn.Module):
-    """Fixed, shared inference heuristic. Keep original orientation for corner goals.
-    Otherwise average eight equivalent coordinate frames. It sees only the input
-    observation; it never computes a path or tests whether an action is safe.
-    The two familiar layouts have corner goals, motivating this retention rule.
-    """
+    # Fixed, shared inference heuristic. Keep original orientation for corner goals.
+    # Otherwise average eight equivalent coordinate frames. It sees only the input
+    # observation; it never computes a path or tests whether an action is safe.
+    # The two familiar layouts have corner goals, motivating this retention rule.
 
     def __init__(self, base):
         super().__init__()
@@ -113,7 +112,6 @@ def maps():
 
 @lru_cache(maxsize=1)
 def excluded_walls():
-    """Training, development and historical evaluation geometries, including symmetries."""
     _, meta, _ = r.artifact()
     known = [e.obstacles for _, e in r.training_maps(100, 7)] + [m['obstacles'] for m in meta['maps'].values()]
     dev = [e for _, e in r.generate_training_pool(n=8, seed=20261129, avoid=known)]
@@ -270,8 +268,15 @@ def trace(method, seed, layout, start, policy, shield, trial, mode):
     traj.append(dict(pos=list(env.position), proposal=None, executed=None, intervened=False, beta=None, q=None))
     return dict(method=method, label=r.LABELS[method], trajectory=traj, steps=env.steps, success=int(info['success']), collision=int(info['collision']), timeout=int(truncated), interventions=int(interventions), unsafe=int(unsafe), reward=round(reward_sum, 3))
 
-def simulate(layout, start, seed, policy, shield, trial, mode, all_methods=False):
-    runs = [trace(m, seed, layout, start, policy, shield, trial, mode) for m in (r.ORDER if all_methods else r.CORE)]
+def simulate(layout, start, seed, policy, shield, trial, mode, all_methods=False, methods=None):
+    selected = tuple(methods) if methods is not None else (r.ORDER if all_methods else r.CORE)
+    if not selected or len(set(selected)) != len(selected) or not set(selected) <= set(r.METHODS):
+        raise ValueError('Invalid methods')
+    # The six-policy presentation preserves the unshielded control even with protection enabled.
+    runs = [trace(m, seed, layout, start, policy, shield and (methods is None or m != 'unshielded'), trial, mode) for m in selected]
+    if methods is not None:
+        for run in runs:
+            run['shield'] = bool(shield and run['method'] != 'unshielded')
     if not shield:
         assert all((not x['interventions'] and all((t['proposal'] == t['executed'] for t in x['trajectory'])) for x in runs))
     # Reference distance is computed after all trajectories, solely for display.
@@ -329,20 +334,22 @@ def make_html():
     h = h.replace("$('layout').value='rooms';", "$('layout').value='final_test_1';")
     h = h.replace('<button id="random">Random start</button>', '<button id="random">Random start</button><button id="fresh">New unseen map</button>')
     # Compact benchmark: show only the policies currently displayed, with full controls retained.
-    a=h.index('function updateTable(){'); b=h.index('async function run(){',a)
+    a = h.index('function updateTable(){')
+    b = h.index('async function run(){', a)
     h=h[:a]+"""function updateTable(){if(!meta)return;let mode=$('mode').value,p=$('policy').value,m=$('layout').value;let groups=meta.aggregate[mode][p],a=groups[m],held=groups.fresh_random_test,base=meta.aggregate.matched_original[p].fresh_random_test;let visible=data?new Set(data.runs.map(r=>r.method)):null;let cell=r=>r?`${r.success.toFixed(1)}% / ${r.collision.toFixed(1)}% / ${r.timeout.toFixed(1)}%`:'Live only';$('bench').textContent='Success / collision / timeout. Shield OFF; three training seeds. '+(p==='stochastic'?'Five rollouts per start.':'One greedy rollout per start.');$('summary').innerHTML='<table><tr><th>Method</th><th>Selected map</th><th>12 unseen maps</th><th>Without symmetry (T=0.15)</th></tr>'+held.map((r,i)=>visible&&!visible.has(r.method)?'':`<tr><td>${r.label}</td><td>${cell(a&&a[i])}</td><td>${cell(r)}</td><td>${cell(base[i])}</td></tr>`).join('')+'</table>';}
 """+h[b:]
     h = h.replace("$('pause').onclick=", "$('fresh').onclick=async()=>{try{const seed=crypto.getRandomValues(new Uint32Array(1))[0];const name='live_'+seed;const res=await fetch('/fresh?seed='+seed);const map=await res.json();if(!res.ok)throw Error(map.error);meta.maps[name]=map;$('layout').add(new Option('Live unseen '+seed,name));$('layout').value=name;starts();run()}catch(e){$('error').textContent=e.message}};$('pause').onclick=")
-    h = h.replace('Three matched training seeds · independent inference extension','Double DQN · Frozen policies')
+    h = h.replace('Three matched training seeds · independent inference extension', 'Double DQN · Frozen policies')
     h = h.replace('<style>', '<style>.advanced .field{display:inline-grid;margin:4px 8px 4px 0}.details{display:none}body:has(#advanced[open]) .details{display:block}#advanced{margin:4px 0 12px;color:#43546a}#advanced summary{cursor:pointer} ')
     # Put specialist controls in one expandable section; keep all functionality.
     import re
-    advanced=[]
-    for pattern in [r'<label class="field">Training seed.*?</label>', r'<label class="field">Inference.*?</label>', r'<label class="field">Policy.*?</label>', r'<label class="field">Live trial seed.*?</label>', r'<label><input type="checkbox" id="all">.*?</label>',r'<button id="step">.*?</button>',r'<label class="field">Speed.*?</label>']:
-        match=re.search(pattern,h)
+    advanced = []
+    for pattern in [r'<label class="field">Training seed.*?</label>', r'<label class="field">Inference.*?</label>', r'<label class="field">Policy.*?</label>', r'<label class="field">Live trial seed.*?</label>', r'<label><input type="checkbox" id="all">.*?</label>', r'<button id="step">.*?</button>', r'<label class="field">Speed.*?</label>']:
+        match = re.search(pattern, h)
         if match:
-            advanced.append(match.group());h=h.replace(match.group(),'',1)
-    h=h.replace('<p id="error">','<details id="advanced" class="advanced"><summary>Advanced settings</summary>'+''.join(advanced)+'</details><p id="error">',1)
+            advanced.append(match.group())
+            h = h.replace(match.group(), '', 1)
+    h = h.replace('<p id="error">', '<details id="advanced" class="advanced"><summary>Advanced settings</summary>' + ''.join(advanced) + '</details><p id="error">', 1)
 
     h = h.replace('<h2>Measured outcomes — shield OFF</h2>', '<h2>Recorded benchmark — shield OFF</h2>')
     h = h.replace('A run is one illustrative trial; the aggregate benchmark below includes every reachable start.', 'A live run is illustrative, not a benchmark. New unseen maps are generated without training or outcome selection.')
@@ -367,34 +374,41 @@ def make_html():
     return h
 
 class Handler(r.Handler):
+    default_preset = "baselines"
 
     def do_GET(self):
         p = urlparse(self.path)
         q = parse_qs(p.query)
         try:
             if p.path == '/':
-                self.send(make_html(), 'text/html')
+                self.send(demo_ui.demo_html(default_preset=self.default_preset), 'text/html')
                 return
+            if p.path == '/advanced':
+                return self.send(make_html(), 'text/html')
+            if p.path == '/results':
+                return self.send(demo_ui.results_html(), 'text/html')
             if p.path == '/meta':
                 self.send(metadata())
                 return
             if p.path == '/fresh':
                 return self.send(live_map(int(q['seed'][0])))
             if p.path == '/run':
-                self.send(simulate(q['layout'][0], tuple(map(int, q['start'][0].split(','))), int(q['seed'][0]), q['policy'][0], q['shield'][0] == '1', int(q['trial'][0]), q.get('mode', ['gated'])[0], q.get('all', ['0'])[0] == '1'))
+                self.send(simulate(q['layout'][0], tuple(map(int, q['start'][0].split(','))), int(q['seed'][0]), q['policy'][0], q['shield'][0] == '1', int(q['trial'][0]), q.get('mode', ['gated'])[0], q.get('all', ['0'])[0] == '1', methods=q['methods'][0].split(',') if 'methods' in q else None))
                 return
             self.send({'error': 'Not found'}, status=404)
         except Exception as e:
             self.send({'error': str(e)}, status=400)
 
-def demo(port):
+def demo(port, default_preset="baselines"):
+    Handler.default_preset = default_preset
     metadata()
-    print(f'Open http://127.0.0.1:{port} — keep this terminal open.', flush=True)
+    print(f'Open http://127.0.0.1:{port}', flush=True)
     ThreadingHTTPServer(('127.0.0.1', port), Handler).serve_forever()
 if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('command', choices=('demo', 'verify', 'check'), nargs='?', default='demo')
     p.add_argument('--port', type=int, default=8772)
+    p.add_argument('--default-preset', choices=('shield-on', 'shield-off', 'margin', 'baselines'), default='baselines')
     a = p.parse_args()
     torch.set_num_threads(1)
     if a.command == 'verify':
@@ -402,4 +416,4 @@ if __name__ == '__main__':
     elif a.command == 'check':
         check()
     else:
-        demo(a.port)
+        demo(a.port, a.default_preset)

@@ -242,7 +242,7 @@ TEST_SEED = 20261128
 def fresh2_maps():
     avoid = [e.obstacles for _, e in training_maps(100, 7)] + [e.obstacles for e in evaluation_maps().values()] + [e.obstacles for e in fresh_maps().values()]
     return {f'test_{i + 1}': e for i, (_, e) in enumerate(generate_training_pool(n=6, seed=TEST_SEED, avoid=avoid))}
-LABELS = {'highest_q': 'Highest-Q · no feedback', 'fabr': 'Adaptive FABR · no feedback', 'highest_q_margin': 'Highest-Q + margin', 'fabr_margin': 'Adaptive FABR + margin', 'random_safe_margin': 'Random-safe + margin', 'fabr_fixed_margin': 'Fixed Boltzmann + margin', 'unshielded': 'Unshielded DQN', 'random_safe': 'Random-safe · no feedback', 'value_penalty': 'Intervention penalty'}
+LABELS = {'highest_q': 'Highest-Q · no feedback', 'fabr': 'Adaptive Replacement · no feedback', 'highest_q_margin': 'Highest-Q + Margin', 'fabr_margin': 'Adaptive Replacement + Margin', 'random_safe_margin': 'Random-safe + Margin', 'fabr_fixed_margin': 'Fixed Boltzmann + Margin', 'unshielded': 'Unshielded DQN', 'random_safe': 'Random-safe · no feedback', 'value_penalty': 'Intervention penalty'}
 CORE = ('highest_q', 'fabr', 'highest_q_margin', 'fabr_margin')
 ORDER = CORE + ('random_safe_margin', 'fabr_fixed_margin', 'unshielded', 'random_safe', 'value_penalty')
 SEEDS = (42, 43, 44)
@@ -309,7 +309,6 @@ def aggregate(meta, group, policy):
     return rows
 
 def verify():
-    """Recompute every recorded greedy and stochastic result using the shipped weights."""
     _, meta, _ = artifact()
     checked = 0
     episodes = 0
@@ -372,7 +371,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def demo(port):
     artifact()
-    print(f'Open http://127.0.0.1:{port} — keep this terminal open.', flush=True)
+    print(f'Open http://127.0.0.1:{port}', flush=True)
     ThreadingHTTPServer(('127.0.0.1', port), Handler).serve_forever()
 
 def check():

@@ -26,7 +26,6 @@ def test_tuning_refuses_held_out_maps(tmp_path):
 
 
 def test_tuning_selection_rules(tmp_path, monkeypatch):
-    """The fixed rules applied to fake results (no training)."""
     import tune
 
     def fake(directory, method, seed, kw):

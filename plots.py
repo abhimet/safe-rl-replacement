@@ -48,13 +48,11 @@ def read_csv(path):
 
 
 def split_name(name):
-    """'method@mode' or 'method' -> (method, mode or None)."""
     method, _, mode = name.partition("@")
     return method, mode or None
 
 
 def present(names):
-    """Names in a stable order: by method, then by feedback mode."""
     order = {m: i for i, m in enumerate(METHODS)}
     modes = {m: i for i, m in enumerate((None, *FEEDBACK_MODES))}
     return sorted(set(names), key=lambda n: (order[split_name(n)[0]], modes[split_name(n)[1]]))
@@ -78,7 +76,6 @@ def row_key(rows):
 
 
 def success_by_group(agg, out):
-    """Small multiples: one panel per evaluation group, methods as labelled bars."""
     key = row_key(agg)
     methods = present({r[key] for r in agg})
     cells = {(r[key], r["group"]): r for r in agg}
@@ -110,7 +107,7 @@ def success_by_group(agg, out):
 
 
 def outcomes(agg, out):
-    """Stacked success / collision / timeout per method, one panel per group."""
+    # Stacked success / collision / timeout per method, one panel per group.
     key = row_key(agg)
     methods = present({r[key] for r in agg})
     cells = {(r[key], r["group"]): r for r in agg}
@@ -137,10 +134,9 @@ def outcomes(agg, out):
 
 
 def binned_training(results, bins=40):
-    """{name: {field: (x, mean over seeds)}} for per-step rates over training.
-
-    name is the method (legacy layout runs/) or "method@mode" (protocol layout <mode>/runs/).
-    """
+    # {name: {field: (x, mean over seeds)}} for per-step rates over training.
+    #
+    # name is the method (legacy layout runs/) or "method@mode" (protocol layout <mode>/runs/).
     curves = defaultdict(lambda: defaultdict(list))
     paths = [(p, None) for p in Path(results, "runs").glob("*/*_seed*.csv")]
     paths += [(p, p.parents[2].name) for p in Path(results).glob("*/runs/*/*_seed*.csv")]
@@ -176,7 +172,7 @@ def training_curves(results, out):
             if split_name(method)[0] == "unshielded" and field == "interventions":
                 continue
             ax.plot(curves[method]["x"], np.mean(curves[method][field], axis=0), color=color(method),
-                    linewidth=2, label=label(method),
+                    linewidth = 2, label = label(method),
                     linestyle={"cf": "--", "credit": ":"}.get(split_name(method)[1], "-"))
         ax.set_title(title, fontsize=10, color=TEXT, loc="left")
         ax.set_xlabel("Environment steps")

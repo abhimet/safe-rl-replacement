@@ -41,7 +41,6 @@ def test_cli_rejects_training_flags_with_a_protocol():
 
 @pytest.fixture(scope="module")
 def small_protocol(tmp_path_factory):
-    """A protocol over a reduced scenario file (2 starts per layout) to keep the test fast."""
     root = tmp_path_factory.mktemp("protocol")
     shutil.copytree(ROOT / "configs" / "holdout_suite", root / "configs" / "holdout_suite")
     spec = json.loads(V2_PATH.read_text())

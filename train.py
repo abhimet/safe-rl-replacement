@@ -60,11 +60,10 @@ SHAPING = ("normalized", "distance")
 
 
 def potential(distances, position, scale, shaping="normalized"):
-    """Phi(s) from the BFS shortest-path distance d(s) to the goal (around walls).
-
-    normalized: Phi = -scale * d(s) / d_max, in [-scale, 0] (the default; v1 and round 1)
-    distance:   Phi = -d(s)
-    """
+    # Phi(s) from the BFS shortest-path distance d(s) to the goal (around walls).
+    #
+    # normalized: Phi = -scale * d(s) / d_max, in [-scale, 0] (the default; v1 and round 1)
+    # distance:   Phi = -d(s)
     d = distances[tuple(position)]
     if shaping == "normalized":
         return -float(scale) * d / max(distances.values())
@@ -74,16 +73,14 @@ def potential(distances, position, scale, shaping="normalized"):
 
 
 def shaping_bonus(distances, position, next_position, done, gamma, scale, shaping="normalized"):
-    """F = gamma * Phi(s') - Phi(s), with Phi(terminal) = 0."""
     after = 0.0 if done else potential(distances, next_position, scale, shaping)
     return gamma * after - potential(distances, position, scale, shaping)
 
 
 def resolve_feedback_mode(method, feedback_mode=None, collision_feedback=None):
-    """The feedback mode for a method, accepting the legacy collision_feedback flag.
-
-    The legacy flag predates the margin mode: unshielded and fabr_v2* ignore it.
-    """
+    # The feedback mode for a method, accepting the legacy collision_feedback flag.
+    #
+    # The legacy flag predates the margin mode: unshielded and fabr_v2* ignore it.
     if feedback_mode is not None and feedback_mode not in FEEDBACK_MODES:
         raise ValueError(f"feedback_mode must be one of {FEEDBACK_MODES}")
     if method == "unshielded":
@@ -104,13 +101,12 @@ def resolve_feedback_mode(method, feedback_mode=None, collision_feedback=None):
 
 
 class NStep:
-    """Turns 1-step transitions into n-step ones within an episode.
-
-    ``add`` returns the transitions ready for replay as tuples
-    (state, action, n-step reward, next_state, done, next_safe, discount, extras),
-    where discount = gamma ** k for the k rewards summed. With n = 1 every
-    transition is returned immediately and unchanged (discount = gamma).
-    """
+    # Turns 1-step transitions into n-step ones within an episode.
+    #
+    # ``add`` returns the transitions ready for replay as tuples
+    # (state, action, n-step reward, next_state, done, next_safe, discount, extras),
+    # where discount = gamma ** k for the k rewards summed. With n = 1 every
+    # transition is returned immediately and unchanged (discount = gamma).
 
     def __init__(self, n, gamma):
         if n < 1:
@@ -135,7 +131,6 @@ class NStep:
 
 
 def training_maps(pool_size=100, pool_seed=7):
-    """[(name, GridWorld)]: rooms, zigzag and the generated pool."""
     from make_eval_scenarios import evaluation_maps
     avoid = [env.obstacles for env in evaluation_maps().values()]
     maps = [(name, GridWorld(layout=name, observation_mode="map")) for name in TRAIN_LAYOUTS]
@@ -145,9 +140,9 @@ def training_maps(pool_size=100, pool_seed=7):
 
 
 def train(method="fabr", steps=50000, seed=42, output="results/run", pool_size=100, pool_seed=7,
-          window=100, penalty=1.0, lr=1e-4, beta_min=0.0, beta_max=4.0, fixed_beta=None,
-          shaping_scale=4.0, epsilon_fraction=0.8, collision_feedback=None, feedback_mode=None,
-          n_step=1, capacity=10000, margin=1.0, margin_lambda=0.5, margin_stop_grad=False,
+          window = 100, penalty = 1.0, lr = 1e-4, beta_min = 0.0, beta_max = 4.0, fixed_beta = None,
+          shaping_scale = 4.0, epsilon_fraction = 0.8, collision_feedback = None, feedback_mode = None,
+          n_step = 1, capacity = 10000, margin = 1.0, margin_lambda = 0.5, margin_stop_grad = False,
           architecture="spatial", shaping="normalized", protocol_sha256=None, verbose=True):
     if method not in METHODS:
         raise ValueError(f"Unknown method {method!r}; choose from {METHODS}")
@@ -175,7 +170,7 @@ def train(method="fabr", steps=50000, seed=42, output="results/run", pool_size=1
     margin_config = (dict(kind=MARGIN_METHODS[method], margin=margin, weight=margin_lambda,
                           stop_grad=margin_stop_grad) if method in MARGIN_METHODS else None)
     agent = DQNAgent(input_dim=maps[0][1].observation_dim, seed=seed, lr=lr, capacity=capacity,
-                     backup_mode="shield_safe" if shielded else "standard",
+                     backup_mode = "shield_safe" if shielded else "standard",
                      margin_config=margin_config, architecture=architecture)
     nstep = NStep(n_step, agent.gamma)
     replacer = Replacer(method, replace_rng, window=window, beta_min=beta_min,
@@ -262,11 +257,11 @@ def train(method="fabr", steps=50000, seed=42, output="results/run", pool_size=1
     summary = {
         "method": method, "seed": seed, "steps": total, "episodes": len(completed),
         "config": dict(pool_size=pool_size, pool_seed=pool_seed, window=window, penalty=penalty,
-                       lr=lr, beta_min=beta_min, beta_max=beta_max, fixed_beta=fixed_beta,
-                       shaping_scale=shaping_scale, epsilon_fraction=epsilon_fraction,
-                       feedback_mode=mode, collision_feedback=mode == "cf",
-                       n_step=n_step, capacity=capacity, margin=margin,
-                       margin_lambda=margin_lambda, margin_stop_grad=margin_stop_grad,
+                       lr = lr, beta_min = beta_min, beta_max = beta_max, fixed_beta = fixed_beta,
+                       shaping_scale = shaping_scale, epsilon_fraction = epsilon_fraction,
+                       feedback_mode = mode, collision_feedback = mode == "cf",
+                       n_step = n_step, capacity = capacity, margin = margin,
+                       margin_lambda = margin_lambda, margin_stop_grad = margin_stop_grad,
                        architecture=architecture, shaping=shaping, training_maps=len(maps)),
         "protocol_sha256": protocol_sha256,
         "mean_beta": float(np.mean(betas)) if betas else None,

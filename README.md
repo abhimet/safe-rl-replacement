@@ -1,4 +1,3 @@
-
 # Learning-Aware Action Replacement for Reducing Shield Dependence in Reinforcement Learning
 
 **Abhiram Metuku, Sai Malkireddy, Sriram Vema**
@@ -43,7 +42,7 @@ The interactive demonstration includes:
 - **Results:** Recorded experimental benchmarks.
 - **New Unseen Map:** Evaluation of frozen policies on newly generated layouts.
 
-Switching between evaluation modes preserves the environment and starting conditions, enabling direct behavioral comparisons.
+Switching between evaluation modes preserves the environment and starting conditions for direct behavioral comparisons. The default scenario is a fixed illustrative example; use **New unseen map** to explore additional layouts.
 
 Keep the terminal running while using the demonstration. Press `Ctrl+C` to stop the server.
 

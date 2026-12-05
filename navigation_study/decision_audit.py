@@ -16,7 +16,7 @@ def run():
     torch.set_num_threads(1)
     rows = []
     maps = g.audit_maps()
-    assert json.loads(json.dumps(r.map_manifest(maps))) == json.loads((g.BASE/"generalization_maps.json").read_text()), "Map manifest mismatch"
+    assert json.loads(json.dumps(r.map_manifest(maps))) == json.loads((g.BASE / "generalization_maps.json").read_text()), "Map manifest mismatch"
     for method in (*r.ORDER, *c.EXTRA, 'recreated_warmstart'):
         for seed in r.SEEDS:
             for mode in g.MODES:
@@ -25,7 +25,7 @@ def run():
                 elif method in c.EXTRA:
                     model = c.model(method, seed, mode)
                 else:
-                    base = r.network_from_weights(torch.load(g.BASE/'warmstart_audit'/str(seed)/'common_init.pt', map_location='cpu', weights_only=True)).eval()
+                    base = r.network_from_weights(torch.load(g.BASE / 'warmstart_audit' / str(seed) / 'common_init.pt', map_location='cpu', weights_only=True)).eval()
                     model = p.GoalConditionedQ(base).eval() if mode == 'gated' else base
                 for name, env in maps.items():
                     observations, masks = [], []
@@ -44,7 +44,7 @@ def run():
                     prob /= prob.sum(1, keepdims=True)
                     has_unsafe = unsafe.any(1)
                     gap = np.where(safe, q, -np.inf).max(1) - np.where(unsafe, q, -np.inf).max(1)
-                    rows.append(dict(method=method, seed=seed, mode=mode, map=name, states=len(q), states_with_unsafe=int(has_unsafe.sum()), greedy_unsafe=int(greedy_bad.sum()), unsafe_probability_sum=float((prob*unsafe).sum()), margin_ge_one=int((has_unsafe & (gap>=1)).sum())))
+                    rows.append(dict(method=method, seed=seed, mode=mode, map=name, states=len(q), states_with_unsafe=int(has_unsafe.sum()), greedy_unsafe=int(greedy_bad.sum()), unsafe_probability_sum=float((prob*unsafe).sum()), margin_ge_one=int((has_unsafe & (gap >= 1)).sum())))
     return rows
 
 if __name__ == '__main__':
@@ -56,10 +56,12 @@ if __name__ == '__main__':
     if args.output:
         if args.output.resolve() in {p.resolve() for p in g.BASE.glob("*.csv")}:
             ap.error("Choose a new destination outside the archived CSVs.")
-        with args.output.open('w',newline='') as f:
-            w=csv.DictWriter(f,fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
+        with args.output.open('w', newline='') as f:
+            w = csv.DictWriter(f, fieldnames=list(rows[0]))
+            w.writeheader()
+            w.writerows(rows)
     for method in dict.fromkeys(a['method'] for a in rows):
         for mode in g.MODES:
-            s=[a for a in rows if a['method']==method and a['mode']==mode]
-            n=sum(a['states'] for a in s)
-            print(method,mode,n,*(round(100*sum(a[k] for a in s)/n,3) for k in ('greedy_unsafe','unsafe_probability_sum')))
+            s = [a for a in rows if a['method'] == method and a['mode'] == mode]
+            n = sum(a['states'] for a in s)
+            print(method, mode, n, *(round(100*sum(a[k] for a in s) / n, 3) for k in ('greedy_unsafe', 'unsafe_probability_sum')))

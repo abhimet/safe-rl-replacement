@@ -84,7 +84,6 @@ HELDOUT_LAYOUTS = ('clutter', 'spiral', 'pillars')
 
 
 def parse_layout(rows):
-    """Return (size, obstacles, starts, goal) for an ASCII map."""
     size = len(rows)
     if any(len(row) != size for row in rows):
         raise ValueError('Layout must be square')
@@ -175,7 +174,6 @@ class GridWorld(gym.Env):
         return np.concatenate((location, goal, obstacle_map.reshape(-1)))
 
     def distances_to_goal(self):
-        """Shortest-path step count to the goal for every cell that can reach it."""
         distances = {self.goal: 0}
         queue = deque([self.goal])
         while queue:
@@ -198,10 +196,9 @@ class GridWorld(gym.Env):
         return cell
 
     def reset(self, *, seed=None, options=None):
-        """Start an episode; the same seed always selects the same start.
-
-        options={'start': (row, col)} forces a validated start for common evaluation scenarios.
-        """
+        # Start an episode; the same seed always selects the same start.
+        #
+        # options={'start': (row, col)} forces a validated start for common evaluation scenarios.
         super().reset(seed=seed)
         if options is not None and options.get('start') is not None:
             self.start = self._validated_start(options['start'])
@@ -235,7 +232,6 @@ class GridWorld(gym.Env):
 
 
 def reachable_cells(size, walls, goal):
-    """Cells (including the goal) connected to the goal by free moves."""
     seen = {goal}
     queue = deque([goal])
     while queue:
@@ -249,20 +245,18 @@ def reachable_cells(size, walls, goal):
 
 
 def wall_overlap(a, b):
-    """Jaccard similarity of two wall sets (1.0 = identical)."""
     union = a | b
     return len(a & b) / len(union) if union else 1.0
 
 
 def generate_training_pool(n=100, seed=7, densities=(0.10, 0.30), size=10,
                            min_reachable=30, avoid=(), max_overlap=0.5, max_steps=100):
-    """Seeded random-obstacle training maps, returned as [(name, GridWorld)].
-
-    Each map has a random goal and uses every goal-reachable cell as a start.
-    Any map whose walls overlap a map in `avoid` (an iterable of wall sets,
-    e.g. the evaluation maps) by more than `max_overlap` is rejected, so the
-    pool cannot leak evaluation geometry into training.
-    """
+    # Seeded random-obstacle training maps, returned as [(name, GridWorld)].
+    #
+    # Each map has a random goal and uses every goal-reachable cell as a start.
+    # Any map whose walls overlap a map in `avoid` (an iterable of wall sets,
+    # e.g. the evaluation maps) by more than `max_overlap` is rejected, so the
+    # pool cannot leak evaluation geometry into training.
     import random
     rng = random.Random(seed)
     avoid = [frozenset(map(tuple, walls)) for walls in avoid]

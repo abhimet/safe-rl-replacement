@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parent
 # Public entry points. Internal experiment commands remain available below.
 COMMANDS = {
     "demo": ["navigation_study/navigation_demo.py", "demo"],
-    "compare": ["navigation_study/baseline_demo.py"],
+    "compare": ["navigation_study/navigation_demo.py", "demo", "--port", "8773", "--default-preset", "baselines"],
     "navigation": ["navigation_study/preference_demo.py", "--refinement"],
 }
 RESEARCH_COMMANDS = {
@@ -37,7 +37,6 @@ def run(command, extra=()):
 
 
 def verify():
-    """Check the environment, original evidence, and saved-policy demos."""
     checks = (
         ("Gymnasium API and reference dynamics", RESEARCH_COMMANDS["check-gym"]),
         ("Saved artifacts and safety trajectories", RESEARCH_COMMANDS["check"]),
@@ -59,11 +58,11 @@ def verify():
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     parser = argparse.ArgumentParser(
-        description="MSML635 — Learning-aware action replacement",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
+        description = "MSML635 — Learning-aware action replacement",
+        formatter_class = argparse.RawDescriptionHelpFormatter,
         epilog="""Commands:
-  demo        Main safety demonstration (default)          http://127.0.0.1:8772
-  compare     Published-method comparison                 http://127.0.0.1:8773
+  demo        Six-policy comparison (default)             http://127.0.0.1:8772
+  compare     Main baseline comparison                    http://127.0.0.1:8773
   navigation  Navigation improvement comparison           http://127.0.0.1:8774
   verify      Gymnasium, saved models and original results (no training)
 

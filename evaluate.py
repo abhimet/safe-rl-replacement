@@ -30,12 +30,11 @@ def load_network(path):
 
 
 def rollout(network, env, start, shield=False):
-    """Run one greedy episode. Returns the summary row and the trajectory.
-
-    With shield=True an unsafe greedy action is replaced by the highest-Q safe
-    action (used only for the demo; the official evaluation is shield-off).
-    Trajectory entries are (position, proposed, executed, intervened).
-    """
+    # Run one greedy episode. Returns the summary row and the trajectory.
+    #
+    # With shield=True an unsafe greedy action is replaced by the highest-Q safe
+    # action (used only for the demo; the official evaluation is shield-off).
+    # Trajectory entries are (position, proposed, executed, intervened).
     obs, _ = env.reset(options={"start": start})
     trajectory, reward_sum, unsafe, interventions, start_unsafe = [], 0.0, 0, 0, None
     info, truncated = {"success": False, "collision": False}, False
@@ -65,7 +64,6 @@ def rollout(network, env, start, shield=False):
 
 
 def load_scenarios(path=V2_PATH, split=None, family=None, splits=None):
-    """Scenarios filtered by one split, several splits (``splits``) and/or a family."""
     with open(path, encoding="utf-8") as f:
         spec = json.load(f)
     if split is not None and splits is not None:
@@ -84,7 +82,6 @@ def load_scenarios(path=V2_PATH, split=None, family=None, splits=None):
 
 
 def scenario_env(spec, name, scenario_path=V2_PATH):
-    """Environment for one scenario layout: a named map, or a hash-checked config file."""
     info = spec.get("layouts", {}).get(name, {})
     if "config" not in info:
         return GridWorld(layout=name, max_steps=spec["max_steps"],
@@ -99,10 +96,9 @@ def scenario_env(spec, name, scenario_path=V2_PATH):
 
 def evaluate(model, scenarios=V2_PATH, output=None, split=None, family=None, verbose=True,
              splits=None):
-    """Shield-off evaluation on every chosen scenario (``splits`` = several splits).
-
-    Returns {"overall": ..., "split=<s>": ..., "family=<f>": ..., "layout=<name>": ...}.
-    """
+    # Shield-off evaluation on every chosen scenario (``splits`` = several splits).
+    #
+    # Returns {"overall": ..., "split=<s>": ..., "family=<f>": ..., "layout=<name>": ...}.
     network = load_network(model)
     spec, chosen = load_scenarios(scenarios, split, family, splits)
     envs, rows = {}, []

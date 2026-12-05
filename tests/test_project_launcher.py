@@ -6,7 +6,7 @@ import pytest
 @pytest.mark.parametrize('args, expected', [
     ([], ['navigation_study/navigation_demo.py', 'demo']),
     (['demo', '--port', '9000'], ['navigation_study/navigation_demo.py', 'demo', '--port', '9000']),
-    (['compare'], ['navigation_study/baseline_demo.py']),
+    (['compare'], ['navigation_study/navigation_demo.py', 'demo', '--port', '8773', '--default-preset', 'baselines']),
     (['navigation'], ['navigation_study/preference_demo.py', '--refinement']),
     (['navigation', '--check'], ['navigation_study/preference_demo.py', '--refinement', '--check']),
     (['demo-preferences'], ['navigation_study/preference_demo.py']),

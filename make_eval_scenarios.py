@@ -43,7 +43,6 @@ def sha256(path):
 
 
 def holdout_suite(root=ROOT, suite=HOLDOUT_SUITE):
-    """Yield (name, relative config path, config dict); refuse if a file differs from its manifest hash."""
     manifest = json.loads((Path(root) / suite / "manifest.json").read_text())
     for entry in manifest:
         relative = f"{suite}/{entry['layout']}.json"
@@ -59,7 +58,6 @@ def config_env(config, max_steps=MAX_STEPS, observation_mode=OBSERVATION_MODE):
 
 
 def evaluation_maps():
-    """{name: GridWorld} for every non-training map in the official v2 evaluation set."""
     maps = {name: GridWorld(layout=name, max_steps=MAX_STEPS, observation_mode=OBSERVATION_MODE)
             for name in (*V2_DEV_INSPECTED, *V2_HELDOUT_DESIGNED)}
     for name, _, config in holdout_suite():

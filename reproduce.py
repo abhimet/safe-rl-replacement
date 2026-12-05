@@ -40,7 +40,7 @@ EVAL_SECONDS = 8  # one shield-off evaluation (581 episodes)
 
 
 def results_root(args):
-    """Where tier outputs go: --results-root, else $SHIELDED_RL_RESULTS, else ./results."""
+    # Where tier outputs go: --results-root, else $SHIELDED_RL_RESULTS, else ./results.
     root = getattr(args, "results_root", None) or os.environ.get("SHIELDED_RL_RESULTS") or HERE / "results"
     return Path(root).resolve()
 
@@ -50,7 +50,6 @@ def default_jobs():
 
 
 def throughput(jobs):
-    """Rough total training steps/s (sustained, M1 laptop)."""
     return {1: 600, 2: 800}.get(jobs, 900)
 
 
@@ -73,7 +72,7 @@ def load_frozen(args):
 
 
 def pending_runs(protocol, digest, tier, seeds, root):
-    """How many (config, seed) runs of a tier are not finished yet."""
+    # How many (config, seed) runs of a tier are not finished yet.
     from run_experiments import finished_run, parse_config, protocol_kwargs, run_paths
     count = 0
     for name in protocol["tiers"][tier]["configs"]:
@@ -110,7 +109,6 @@ def experiment(tier):
 
 
 def tune(args):
-    """Re-run both tuning rounds (dev maps only) and compare the choices with the protocol."""
     import tune as tuning
     from run_experiments import load_protocol
     print("== tune: dev maps only (train + dev_inspected); round 1 then round 2. "
@@ -144,9 +142,9 @@ FLOAT_TOLERANCE = 1e-9  # averaged floats only; see verify()
 
 
 def summary_mismatches(stored, fresh):
-    """Keys of an evaluation summary that differ. Every metric must match exactly, except the
-    float average ``average_reward``, which may differ in its last bits: Python >= 3.12 sums floats
-    with compensated summation, so the same episode rewards can average differently by ~1e-15."""
+    # Keys of an evaluation summary that differ. Every metric must match exactly, except the
+    # float average ``average_reward``, which may differ in its last bits: Python >= 3.12 sums floats
+    # with compensated summation, so the same episode rewards can average differently by ~1e-15.
     bad = []
     for key, metrics in stored.items():
         if key in ("model", "scenarios"):
@@ -167,12 +165,11 @@ def summary_mismatches(stored, fresh):
 
 
 def verify(args):
-    """Re-evaluate every shipped checkpoint and re-aggregate.
-
-    Exact: every episode (outcome, steps, reward, unsafe proposals, start state) must equal the
-    shipped per-episode CSV, and every outcome rate must match. Float averages (mean reward and the
-    aggregate means / CIs) must match to 1e-9, which allows only last-bit summation differences.
-    """
+    # Re-evaluate every shipped checkpoint and re-aggregate.
+    #
+    # Exact: every episode (outcome, steps, reward, unsafe proposals, start state) must equal the
+    # shipped per-episode CSV, and every outcome rate must match. Float averages (mean reward and the
+    # aggregate means / CIs) must match to 1e-9, which allows only last-bit summation differences.
     import csv
     import tempfile
     from evaluate import evaluate
@@ -230,7 +227,6 @@ def verify(args):
 
 
 def ship(args):
-    """Copy a finished tier into docs/results/v2/<tier> (checkpoints, summaries, tables, figures)."""
     tier = args.tier_name or "core"
     src, dst = results_root(args) / tier, SHIPPED / tier
     if not (src / "aggregate.csv").exists():

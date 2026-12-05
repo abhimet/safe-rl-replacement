@@ -8,26 +8,25 @@ from torch.nn import functional as F
 from navigation_training import dataset
 from dqn import DQNAgent, margin_loss, network_from_weights
 from replacement import Replacer
-BASE=Path(__file__).resolve().parent
-OUT=BASE/'preference_pilot'
-METHODS=('margin_control','safe_preference')
-TRAIN_METHODS=(*METHODS,'safe_preference_all_unsafe')
-SEEDS=(42,43,44)
-STEPS=20000
-TEST_SEED=20261210
+BASE = Path(__file__).resolve().parent
+OUT = BASE / 'preference_pilot'
+METHODS = ('margin_control', 'safe_preference')
+TRAIN_METHODS = (*METHODS, 'safe_preference_all_unsafe')
+SEEDS = (42, 43, 44)
+STEPS = 20000
+TEST_SEED = 20261210
 
-def safe_preference_loss(q,teacher,safe):
+def safe_preference_loss(q, teacher, safe):
     # Sharpen the frozen teacher's distribution only among shield-approved actions.
-    t=(teacher.detach()/0.05).masked_fill(~safe,-1e9)
-    s=(q/0.15).masked_fill(~safe,-1e9)
-    return (t.softmax(1)*(t.log_softmax(1)-s.log_softmax(1))).sum(1).mean()
+    t = (teacher.detach() / 0.05).masked_fill(~safe, -1e9)
+    s = (q / 0.15).masked_fill(~safe, -1e9)
+    return (t.softmax(1)*(t.log_softmax(1) - s.log_softmax(1))).sum(1).mean()
 
 def all_unsafe_margin_loss(q, safe, margin=1.0):
-    """Training-only worst-unsafe hinge; detach the safe reference.
-
-    Unlike proposal-conditioned feedback, every replay state with an unsafe
-    alternative contributes, using the same shield labels already in replay.
-    """
+    # Training-only worst-unsafe hinge; detach the safe reference.
+    #
+    # Unlike proposal-conditioned feedback, every replay state with an unsafe
+    # alternative contributes, using the same shield labels already in replay.
     valid = safe.any(1) & (~safe).any(1)
     if not bool(valid.any()):
         return q.sum() * 0.0
@@ -64,7 +63,8 @@ class PreferenceAgent(DQNAgent):
             self.last_margin_loss = float(extra.item())
             loss = loss + c["weight"] * extra
         if self.preference_weight:
-            with torch.no_grad(): teacher = self.teacher(states)
+            with torch.no_grad():
+                teacher = self.teacher(states)
             loss = loss + self.preference_weight * safe_preference_loss(q_all, teacher, b["safe_masks"])
         if not torch.isfinite(loss):
             raise RuntimeError("Nonfinite DQN loss")
@@ -110,11 +110,12 @@ def train_variant(method, steps, seed, init, output, margin_weight=0.5):
     print(method, seed, agent.updates, flush=True)
     return path
 
-if __name__=='__main__':
-    ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--seed',type=int,choices=SEEDS,required=True)
-    ap.add_argument('--method',choices=TRAIN_METHODS,required=True)
-    ap.add_argument('--output',type=Path,default=Path('results/preference_retrained'))
-    args=ap.parse_args()
-    if args.output.resolve() in {OUT.resolve(), (BASE/'all_unsafe_pilot').resolve()}: ap.error('Do not overwrite archived pilot checkpoints')
-    train_variant(args.method,STEPS,args.seed,BASE/'warmstart_audit'/str(args.seed)/'common_init.pt',args.output)
+if __name__ == '__main__':
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--seed', type=int, choices=SEEDS, required=True)
+    ap.add_argument('--method', choices=TRAIN_METHODS, required=True)
+    ap.add_argument('--output', type=Path, default=Path('results/preference_retrained'))
+    args = ap.parse_args()
+    if args.output.resolve() in {OUT.resolve(), (BASE / 'all_unsafe_pilot').resolve()}:
+        ap.error('Do not overwrite archived pilot checkpoints')
+    train_variant(args.method, STEPS, args.seed, BASE / 'warmstart_audit' / str(args.seed) / 'common_init.pt', args.output)

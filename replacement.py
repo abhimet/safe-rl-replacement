@@ -51,7 +51,6 @@ def fabr_beta(unsafe_rate, beta_min=0.0, beta_max=4.0):
 
 
 def boltzmann_choice(safe, q_values, beta, rng):
-    """Sample from softmax(beta * z-scored Q) over the safe actions."""
     values = np.asarray([q_values[a] for a in safe], dtype=np.float64)
     std = float(values.std())
     z = np.zeros_like(values) if std < 1e-6 else (values - values.mean()) / std
@@ -65,11 +64,10 @@ def highest_q(safe, q_values):
 
 
 class Replacer:
-    """Chooses the executed action for one training run.
-
-    ``choose`` is called once per environment step, BEFORE the step is
-    recorded, so feedback rates use only past proposals.
-    """
+    # Chooses the executed action for one training run.
+    #
+    # ``choose`` is called once per environment step, BEFORE the step is
+    # recorded, so feedback rates use only past proposals.
 
     def __init__(self, method, rng, window=100, beta_min=0.0, beta_max=4.0, fixed_beta=None):
         if method not in METHODS:
@@ -105,7 +103,6 @@ class Replacer:
         return fabr_beta(self.greedy_unsafe_rate, self.beta_min, self.beta_max)
 
     def choose(self, proposed, safe, q_values):
-        """Return (executed_action, intervened)."""
         if self.method == "unshielded" or proposed in safe:
             executed, intervened = proposed, False
         elif not safe:
