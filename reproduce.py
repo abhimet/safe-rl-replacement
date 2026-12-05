@@ -1,28 +1,8 @@
-"""One entry point for everything: tests, verification, experiments, tuning and figures.
-
-    python reproduce.py smoke                 # unit + end-to-end tests                     (~1 min)
-    python reproduce.py verify                # re-evaluate the shipped checkpoints: every
-                                              # episode must match exactly                  (~8 min)
-    python reproduce.py quick                 # SANITY CHECK of direction: retrain 5 headline
-                                              # configs x 3 seeds; numbers will differ    (~30 min)
-    python reproduce.py smoke verify quick    # several commands run in order
-
-    python reproduce.py tune                  # dev-map tuning that produced the protocol   (~1-1.5 h)
-    python reproduce.py core --seeds 42 43 44 45 46   # the reported results, in seed batches
-    python reproduce.py core                  # all 10 seeds                                (~3.4 h)
-    python reproduce.py full                  # complete 21-config grid (optional)          (~6.5 h)
-    python reproduce.py figures --results results/core
-    python reproduce.py ship core             # copy results/core into docs/results/v2/core
-
-Every experiment reads its settings from configs/final_protocol.json and resumes after an
-interruption: rerun the same command. Results go to <results root>/<tier>/, where the
-results root is --results-root, else $SHIELDED_RL_RESULTS, else ./results. Time estimates assume
-~900 training steps/s in total, measured over a long run on an 8-core M1 laptop with 6 jobs.
-"""
+"""One entry point for everything: tests, verification, experiments, tuning and figures."""
 import os
 
 for _var in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "OPENBLAS_NUM_THREADS"):
-    os.environ.setdefault(_var, "1")  # one thread per process; parallelism comes from --jobs
+    os.environ.setdefault(_var, "1")
 
 import argparse  # noqa: E402
 import json  # noqa: E402
@@ -36,11 +16,10 @@ PROTOCOL = HERE / "configs" / "final_protocol.json"
 SHIPPED = HERE / "docs" / "results" / "v2"
 TIERS = ("quick", "core", "full")
 COMMANDS = ("smoke", "verify", "tune", *TIERS, "figures", "ship")
-EVAL_SECONDS = 8  # one shield-off evaluation (581 episodes)
+EVAL_SECONDS = 8
 
 
 def results_root(args):
-    # Where tier outputs go: --results-root, else $SHIELDED_RL_RESULTS, else ./results.
     root = getattr(args, "results_root", None) or os.environ.get("SHIELDED_RL_RESULTS") or HERE / "results"
     return Path(root).resolve()
 
@@ -72,7 +51,6 @@ def load_frozen(args):
 
 
 def pending_runs(protocol, digest, tier, seeds, root):
-    # How many (config, seed) runs of a tier are not finished yet.
     from run_experiments import finished_run, parse_config, protocol_kwargs, run_paths
     count = 0
     for name in protocol["tiers"][tier]["configs"]:
@@ -138,18 +116,15 @@ def shipped_runs(tier_dir):
     return sorted(p.parent for p in Path(tier_dir).glob("*/runs/*/*.pt"))
 
 
-FLOAT_TOLERANCE = 1e-9  # averaged floats only; see verify()
+FLOAT_TOLERANCE = 1e-9
 
 
 def summary_mismatches(stored, fresh):
-    # Keys of an evaluation summary that differ. Every metric must match exactly, except the
-    # float average ``average_reward``, which may differ in its last bits: Python >= 3.12 sums floats
-    # with compensated summation, so the same episode rewards can average differently by ~1e-15.
     bad = []
     for key, metrics in stored.items():
         if key in ("model", "scenarios"):
             continue
-        if not isinstance(metrics, dict):  # e.g. scenario_version
+        if not isinstance(metrics, dict):
             if fresh.get(key) != metrics:
                 bad.append(key)
             continue
@@ -165,11 +140,6 @@ def summary_mismatches(stored, fresh):
 
 
 def verify(args):
-    # Re-evaluate every shipped checkpoint and re-aggregate.
-    #
-    # Exact: every episode (outcome, steps, reward, unsafe proposals, start state) must equal the
-    # shipped per-episode CSV, and every outcome rate must match. Float averages (mean reward and the
-    # aggregate means / CIs) must match to 1e-9, which allows only last-bit summation differences.
     import csv
     import tempfile
     from evaluate import evaluate
@@ -244,7 +214,7 @@ def ship(args):
         out = dst / run.relative_to(src)
         out.mkdir(parents=True, exist_ok=True)
         for f in run.iterdir():
-            if f.suffix in (".pt", ".json", ".csv"):  # incl. per-episode CSVs, used by verify
+            if f.suffix in (".pt", ".json", ".csv"):
                 shutil.copy2(f, out / f.name)
     print(f"Shipped {tier} to {dst.relative_to(HERE)}")
     return 0

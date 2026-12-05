@@ -1,6 +1,4 @@
-"""Audit frozen Q preferences on every reachable state in the six-map suite.
-Safety labels are used ONLY after neural inference, for scoring. No training.
-"""
+"""Audit frozen Q preferences on every reachable state in the six-map suite."""
 import csv
 import json
 from pathlib import Path

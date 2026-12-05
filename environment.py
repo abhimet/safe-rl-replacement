@@ -1,10 +1,8 @@
-"""Deterministic GridWorld with named layouts implementing the Gymnasium API."""
 from collections import deque
 import numpy as np
 import gymnasium as gym
 from gymnasium import spaces
 
-# Map legend: '#' obstacle, 'S' candidate start, 'G' goal, '.' free cell.
 LAYOUTS = {
     'default_6x6': (
         'S.....',
@@ -50,8 +48,6 @@ LAYOUTS = {
         '.#.##.#...',
         '...#.....G',
     ),
-    # Held-out layouts (never used for training). Goals differ from (9, 9)
-    # so generalization also tests reading the goal from map observations.
     'spiral': (
         'S.........',
         '.########.',
@@ -78,7 +74,6 @@ LAYOUTS = {
     ),
 }
 DEFAULT_LAYOUTS = {6: 'default_6x6', 10: 'rooms'}
-# v1 train/held-out split, kept for the byte-frozen evaluation_scenarios.json (v1).
 TRAIN_LAYOUTS = ('rooms', 'zigzag')
 HELDOUT_LAYOUTS = ('clutter', 'spiral', 'pillars')
 
@@ -101,7 +96,7 @@ def parse_layout(rows):
 class GridWorld(gym.Env):
     metadata = {"render_modes": []}
     render_mode = None
-    ACTIONS = ((-1, 0), (0, 1), (1, 0), (0, -1))  # up right down left
+    ACTIONS = ((-1, 0), (0, 1), (1, 0), (0, -1))
 
     def __init__(self, size=6, obstacles=None, start=None, goal=None, max_steps=100, layout=None, starts=None, observation_mode="position"):
         super().__init__()
@@ -121,7 +116,7 @@ class GridWorld(gym.Env):
             if goal is None:
                 goal = layout_goal
             else:
-                name = None  # a replaced goal is no longer the named layout
+                name = None
 
         if observation_mode not in ("position", "map"):
             raise ValueError("observation_mode must be 'position' or 'map'")
@@ -196,9 +191,6 @@ class GridWorld(gym.Env):
         return cell
 
     def reset(self, *, seed=None, options=None):
-        # Start an episode; the same seed always selects the same start.
-        #
-        # options={'start': (row, col)} forces a validated start for common evaluation scenarios.
         super().reset(seed=seed)
         if options is not None and options.get('start') is not None:
             self.start = self._validated_start(options['start'])
@@ -251,12 +243,6 @@ def wall_overlap(a, b):
 
 def generate_training_pool(n=100, seed=7, densities=(0.10, 0.30), size=10,
                            min_reachable=30, avoid=(), max_overlap=0.5, max_steps=100):
-    # Seeded random-obstacle training maps, returned as [(name, GridWorld)].
-    #
-    # Each map has a random goal and uses every goal-reachable cell as a start.
-    # Any map whose walls overlap a map in `avoid` (an iterable of wall sets,
-    # e.g. the evaluation maps) by more than `max_overlap` is rejected, so the
-    # pool cannot leak evaluation geometry into training.
     import random
     rng = random.Random(seed)
     avoid = [frozenset(map(tuple, walls)) for walls in avoid]

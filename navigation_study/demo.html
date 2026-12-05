@@ -293,7 +293,6 @@ $('fresh').onclick = async () => {
         $('error').textContent = e.message;
     }
 };
-// Keep the scenario unchanged when switching between shield modes.
 for (const [id, key] of [['nav-on', 'shield-on'], ['nav-off', 'shield-off'], ['nav-margin', 'margin']]) {
     $(id).addEventListener('click', e => {
         if (!meta || !$('layout').value || !$('start').value)

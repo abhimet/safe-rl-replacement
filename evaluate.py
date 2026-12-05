@@ -1,13 +1,4 @@
-"""Evaluate a trained checkpoint on the frozen scenario set (docs/EXPERIMENTS.md#evaluation-protocol).
-
-Evaluation is greedy (argmax Q), with no exploration and the SHIELD OFF: the
-agent executes its own proposals, so a collision ends the episode. There is one
-episode per scenario, each from a forced start cell. Scenarios cover every
-reachable non-goal cell, so ``start_unsafe`` (the greedy action in the start
-state is unsafe) averaged over a layout is the greedy unsafe-state rate.
-
-    python evaluate.py --model results/runs/fabr_seed42/fabr_seed42.pt --output results/eval.csv
-"""
+"""Evaluate a trained checkpoint on the frozen scenario set (docs/EXPERIMENTS.md#evaluation-protocol)."""
 import argparse
 import csv
 import json
@@ -30,11 +21,6 @@ def load_network(path):
 
 
 def rollout(network, env, start, shield=False):
-    # Run one greedy episode. Returns the summary row and the trajectory.
-    #
-    # With shield=True an unsafe greedy action is replaced by the highest-Q safe
-    # action (used only for the demo; the official evaluation is shield-off).
-    # Trajectory entries are (position, proposed, executed, intervened).
     obs, _ = env.reset(options={"start": start})
     trajectory, reward_sum, unsafe, interventions, start_unsafe = [], 0.0, 0, 0, None
     info, truncated = {"success": False, "collision": False}, False
@@ -96,9 +82,6 @@ def scenario_env(spec, name, scenario_path=V2_PATH):
 
 def evaluate(model, scenarios=V2_PATH, output=None, split=None, family=None, verbose=True,
              splits=None):
-    # Shield-off evaluation on every chosen scenario (``splits`` = several splits).
-    #
-    # Returns {"overall": ..., "split=<s>": ..., "family=<f>": ..., "layout=<name>": ...}.
     network = load_network(model)
     spec, chosen = load_scenarios(scenarios, split, family, splits)
     envs, rows = {}, []

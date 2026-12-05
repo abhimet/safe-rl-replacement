@@ -1,6 +1,4 @@
-"""Evaluate the all-unsafe feedback refinement on a fixed independent suite.
-No retraining, tuning, planner or safety mask at inference.
-"""
+"""Evaluate the all-unsafe feedback refinement on a fixed independent suite."""
 import argparse
 import csv
 import json

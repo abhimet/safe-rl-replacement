@@ -1,4 +1,3 @@
-"""Unified shield-off comparison. No training or external safety assistance."""
 import argparse, csv, random
 from functools import lru_cache
 from pathlib import Path

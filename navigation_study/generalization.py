@@ -35,7 +35,6 @@ def run(output=None):
                     counts, n = r.rollout_batch(net, env, .15, seed*100 + i, 5)
                     rows.append(dict(method=method, seed=seed, mode=mode, map=name, episodes=n, success=int(counts[1]), collision=int(counts[2]), timeout=int(counts[0])))
         print(method, flush=True)
-    # These are separately recreated initialization checkpoints, not the original weights.
     for seed in r.SEEDS:
         init = BASE / 'warmstart_audit' / str(seed) / 'common_init.pt'
         net = r.network_from_weights(torch.load(init, map_location='cpu', weights_only=True)).eval()

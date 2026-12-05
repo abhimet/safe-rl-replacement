@@ -1,5 +1,3 @@
-"""Launch the demonstrations and verify the saved experiments."""
-
 import argparse
 import importlib.util
 import subprocess
@@ -8,7 +6,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 
-# Public entry points. Internal experiment commands remain available below.
 COMMANDS = {
     "demo": ["navigation_study/navigation_demo.py", "demo"],
     "compare": ["navigation_study/navigation_demo.py", "demo", "--port", "8773", "--default-preset", "baselines"],

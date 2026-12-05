@@ -1,29 +1,4 @@
-"""Train every config on every seed, evaluate each shield-off, and aggregate.
-
-Final runs read EVERYTHING from a frozen protocol file (configs/final_protocol.json):
-
-    python run_experiments.py --protocol configs/final_protocol.json --tier core --jobs 6
-    python run_experiments.py --protocol configs/final_protocol.json --tier core --seeds 42 43 44 45 46
-
-A tier lists configs ("method@feedback_mode", or "unshielded") and seeds. --seeds runs a
-batch (a subset of the tier's seeds); rerunning resumes, and the tables always cover every
-finished run. Training flags cannot be combined with --protocol.
-
-Outputs (under --output, default results/<tier>):
-    <mode>/runs/<method>_seed<k>/   checkpoint, training CSV, summary, shield-off evaluation
-    per_seed.csv                    one row per (config, seed, group)
-    aggregate.csv                   mean and 95% CI over seeds per (config, group)
-    paired.csv                      fabr_v2@margin minus every config, and fabr@<mode> minus
-                                    every config of that mode, paired by seed
-
-fabr_fixed@<mode> uses the mean beta of ALL the tier's fabr@<mode> seeds, so it runs (for every
-tier seed) once those are finished.
-
-Legacy single-mode runs (the v1 results in docs/results/cf and no_cf) still work:
-
-    python run_experiments.py --steps 50000 --seeds 42 43 44 45 46 47 48 49 50 51 --jobs 4 --output results/final_cf
-    python run_experiments.py ... --no-collision-feedback --output results/final_no_cf
-"""
+"""Train every config on every seed, evaluate each shield-off, and aggregate."""
 import argparse
 import csv
 import hashlib
@@ -38,9 +13,6 @@ from make_eval_scenarios import ROOT, V2_PATH, sha256
 from replacement import FEEDBACK_MODES, MARGIN_METHODS, METHODS
 from train import resolve_feedback_mode, train
 
-# Pooled reporting groups (docs/EXPERIMENTS.md#evaluation-protocol): never pool splits, and keep Spiral
-# separate because its paths are about 3x longer. Unseen maps are the headline; familiar and
-# clutter were used for tuning (TUNING_GROUPS).
 GROUPS = {
     "unseen": ("pillars", "heldout_1", "heldout_2", "heldout_3"),
     "unseen_spiral": ("spiral",),
@@ -51,20 +23,15 @@ TUNING_GROUPS = ("familiar", "dev_clutter")
 LAYOUTS = tuple(layout for names in GROUPS.values() for layout in names)
 METRICS = ("success_rate", "collision_rate", "timeout_rate", "average_reward",
            "greedy_unsafe_state_rate", "unsafe_proposal_rate", "average_steps")
-# Training metrics (shield on for shielded methods). success_rate = goal-reached rate over all
-# training episodes; final_success_rate = over episodes ending in the last 10% of steps.
 TRAINING_METRICS = ("success_rate", "final_success_rate", "collision_rate", "intervention_rate",
                     "unsafe_proposal_rate")
-# Paired metrics and their sign: +1 = higher is better.
 PAIRED_METRICS = (("success_rate", 1), ("collision_rate", -1), ("timeout_rate", -1),
                   ("average_reward", 1), ("greedy_unsafe_state_rate", -1))
-LEGACY_METHODS = METHODS[:7]  # the methods of the v1 (single feedback setting) experiments
-# Two-sided 95% Student-t critical values by degrees of freedom.
+LEGACY_METHODS = METHODS[:7]
 T95 = {1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571, 6: 2.447, 7: 2.365, 8: 2.306, 9: 2.262}
 
 TRAIN_DEFAULTS = {name: p.default for name, p in inspect.signature(train).parameters.items()
                   if p.default is not inspect.Parameter.empty}
-# Settings that define a run (method and seed are in its directory name).
 RUN_KEYS = tuple(k for k in TRAIN_DEFAULTS
                  if k not in ("method", "seed", "output", "verbose", "protocol_sha256",
                               "collision_feedback"))
@@ -76,8 +43,6 @@ def ci95(values):
         return 0.0
     return T95.get(len(values) - 1, 1.96) * statistics.stdev(values) / len(values) ** 0.5
 
-
-# ---- one run ----
 
 def run_matches(summary, method, kwargs, protocol_sha256=None):
     config = summary["config"]
@@ -120,20 +85,13 @@ def run_one(root, method, seed, kwargs, protocol_sha256=None, scenarios=V2_PATH)
 
 
 def run_all(tasks, jobs=1):
-    # tasks: [(root, method, seed, kwargs, protocol_sha256, scenarios)]; results keep task order.
     if jobs > 1 and len(tasks) > 1:
         with ProcessPoolExecutor(max_workers=jobs) as pool:
             return list(pool.map(run_one, *zip(*tasks)))
     return [run_one(*t) for t in tasks]
 
 
-# ---- tables ----
-
 def group_rows(identity, seed, summary, result):
-    # One row per layout and per pooled group, weighting layouts by scenario count.
-    #
-    # ``identity`` holds the columns that name the run, e.g. {"method": ...}; a plain string
-    # is taken as the method.
     if isinstance(identity, str):
         identity = {"method": identity}
     training = {f"train_{k}": "" if summary["training"].get(k) is None else summary["training"][k]
@@ -173,7 +131,6 @@ def aggregate(rows):
 
 
 def paired(rows, reference="fabr", key="method"):
-    # reference minus every other value of ``key``, paired by seed.
     index = {(r[key], r["seed"], r["group"]): r for r in rows}
     out = []
     for name in dict.fromkeys(r[key] for r in rows):
@@ -221,7 +178,6 @@ def print_table(agg):
 
 
 def write_tables(root, rows, references):
-    # per_seed / aggregate / paired CSVs. references: [(reference, rows subset)].
     write_csv(root / "per_seed.csv", rows)
     agg = aggregate(rows)
     write_csv(root / "aggregate.csv", agg)
@@ -234,10 +190,7 @@ def write_tables(root, rows, references):
     return agg
 
 
-# ---- protocol (final runs) ----
-
 def parse_config(name):
-    # 'method@mode' (or 'unshielded') -> (method, mode).
     method, _, mode = name.partition("@")
     if method not in METHODS:
         raise ValueError(f"Unknown method in config {name!r}")
@@ -363,8 +316,6 @@ def run_protocol(protocol_path, tier, output=None, seeds=None, jobs=1):
     return write_tables(root, rows, references)
 
 
-# ---- legacy single-setting experiments ----
-
 def run_experiments(output="results/final", steps=50000, seeds=(42, 43, 44), methods=LEGACY_METHODS,
                     fixed_beta=None, pool_size=100, collision_feedback=True, jobs=1, feedback_mode=None):
     methods = tuple(methods)
@@ -380,7 +331,6 @@ def run_experiments(output="results/final", steps=50000, seeds=(42, 43, 44), met
         return dict(steps=steps, pool_size=pool_size, fixed_beta=beta,
                     feedback_mode=resolve_feedback_mode(method, feedback_mode, legacy))
 
-    # Phase 1: everything except fabr_fixed. Phase 2: fabr_fixed, which needs fabr's mean beta.
     first = [(m, s) for m in methods if m != "fabr_fixed" for s in seeds]
     results = dict(zip(first, run_all([(root, m, s, kwargs(m)) for m, s in first], jobs)))
     if "fabr_fixed" in methods:

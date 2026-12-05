@@ -1,4 +1,3 @@
-"""Interactive frozen-policy comparison for the safe-action preference pilot."""
 import argparse, csv, json, random
 from functools import lru_cache
 from http.server import ThreadingHTTPServer
@@ -119,7 +118,6 @@ def html():
     h = h.replace('<option value="original">Original Q (T=0.10)</option>', '').replace('<option value="symmetry">All eight symmetries (T=0.10)</option>', '').replace('All nine policies', 'All policies').replace("$('layout').value='final_test_1'", "$('layout').value='new_1'")
     h = h.replace('12 unseen maps', '6 unseen maps').replace('Success / collision / timeout. Recorded', 'Success / collision / timeout / SPL. Recorded').replace('${r.timeout.toFixed(1)}%`', '${r.timeout.toFixed(1)}% / ${r.spl.toFixed(1)}%`')
     h = h.replace('Live only', 'Live only').replace('This extension reuses the same 27 trained models.', 'This pilot uses six newly trained matched checkpoints and the existing frozen baselines.')
-    # Correct inherited descriptions and choose a default valid recorded layout.
     h = h.replace("$('layout').value='new_1'", "$('layout').value=Object.keys(meta.maps)[0]")
     h = h.replace('The twelve new test maps were generated after development selection.', 'The six independent test maps were generated separately from training and prior evaluation maps.')
     h = h.replace('This pilot uses six newly trained matched checkpoints and the existing frozen baselines.', 'This comparison uses matched training checkpoints and existing frozen baselines. SPL is success weighted by path efficiency; failures score zero.')

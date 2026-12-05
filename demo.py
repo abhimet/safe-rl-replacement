@@ -1,13 +1,4 @@
-"""Animate trained agents on the same map and start, with the shield ON vs OFF.
-
-    python demo.py --results results/final --methods fabr unshielded --layout pillars --start 9 0
-    python demo.py --results results/core --mode margin --methods fabr_v2 --layout pillars --start 9 0
-
-Each row is one trained agent (method, seed). The left column shows it with the
-shield on (red ✕ = the shield blocked the proposed move and substituted a safe
-one); the right column shows it with the shield off, executing its own choices.
-Writes <output>.gif (animation) and <output>.png (final frame).
-"""
+"""Animate trained agents on the same map and start, with the shield ON vs OFF."""
 import argparse
 import json
 from pathlib import Path
@@ -22,7 +13,7 @@ from make_eval_scenarios import V2_PATH  # noqa: E402
 from plots import COLORS, LABELS, TEXT  # noqa: E402
 
 WALL, FLOOR, GOAL = "#3a3a3a", "#f7f7f7", "#f2a600"
-ARROWS = {0: (0, -0.35), 1: (0.35, 0), 2: (0, 0.35), 3: (-0.35, 0)}  # (dx, dy) in plot coords
+ARROWS = {0: (0, -0.35), 1: (0.35, 0), 2: (0, 0.35), 3: (-0.35, 0)}
 
 
 def outcome(row):
@@ -49,7 +40,7 @@ def make_demo(agents, layout, start, output="results/demo", fps=4):
     if start not in env.distances_to_goal() or start == env.goal:
         raise ValueError(f"{start} is not a reachable start on {layout}")
 
-    runs = []  # (method, seed, shield, row, trajectory)
+    runs = []
     for method, seed, network in agents:
         for shield in (True, False):
             row, trajectory = rollout(network, env, start, shield=shield)
@@ -69,7 +60,7 @@ def make_demo(agents, layout, start, output="results/demo", fps=4):
                             arrowprops=dict(arrowstyle="->", color="#ec4647", linewidth=2))
         artists.append((trajectory, row, trail, agent, blocked, arrow))
 
-    frames = max(len(a[0]) for a in artists) + fps  # hold the last frame for a second
+    frames = max(len(a[0]) for a in artists) + fps
 
     def update(frame):
         for trajectory, row, trail, agent, blocked, arrow in artists:
@@ -80,7 +71,6 @@ def make_demo(agents, layout, start, output="results/demo", fps=4):
             agent.set_offsets([[cols[-1], rows[-1]]])
             marks = [[p[1], p[0]] for p, _, _, hit in trajectory[:t] if hit]
             blocked.set_offsets(marks if marks else [[float("nan"), float("nan")]])
-            # Show the unsafe move the shield-off agent crashes with, as a red arrow.
             last = t == len(trajectory) - 1 and row["collision"]
             if last:
                 (r, c), proposed, *_ = trajectory[-2]

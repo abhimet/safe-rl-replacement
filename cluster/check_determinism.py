@@ -1,12 +1,4 @@
-"""Retrain finished protocol runs from scratch and check they are bit-identical to the originals.
-
-    python cluster/check_determinism.py --results results/core --tier core \
-        --runs highest_q@none:42 fabr_v2@margin:42 --jobs 2
-
-Each listed run is retrained with exactly the protocol's settings into $TMPDIR (nothing under
---results is touched). The check compares the training CSV byte for byte, every checkpoint tensor
-exactly, and the shield-off evaluation numbers exactly. Exits non-zero on any difference.
-"""
+"""Retrain finished protocol runs from scratch and check they are bit-identical to the originals."""
 import argparse
 import json
 import os

@@ -1,9 +1,4 @@
-"""FABR navigation inference extension. Uses the 27 existing navigation checkpoints.
-Lives beside navigation_training.py and navigation_training_models.pt in navigation_study/.
-Optional symmetry_policy_results.csv provides the measured benchmark table immediately.
-Commands: python navigation_demo.py demo; python navigation_demo.py verify; python navigation_demo.py check.
-No retraining, planner, action mask, or recovery controller in shield-off inference.
-"""
+"""FABR navigation inference extension. Uses the 27 existing navigation checkpoints."""
 import argparse, csv, hashlib, json, random, time
 from functools import lru_cache
 from pathlib import Path
@@ -37,7 +32,6 @@ def transform_observation(x, flip, k):
     return (torch.cat((pos.reshape(-1, 4), walls.reshape(-1, size * size)), 1), perm)
 
 class SymmetricQ(nn.Module):
-    # Average neural Q predictions after undoing each action permutation.
 
     def __init__(self, base):
         super().__init__()
@@ -52,10 +46,6 @@ class SymmetricQ(nn.Module):
         return q[0] if single else q
 
 class GoalConditionedQ(nn.Module):
-    # Fixed, shared inference heuristic. Keep original orientation for corner goals.
-    # Otherwise average eight equivalent coordinate frames. It sees only the input
-    # observation; it never computes a path or tests whether an action is safe.
-    # The two familiar layouts have corner goals, motivating this retention rule.
 
     def __init__(self, base):
         super().__init__()
@@ -272,14 +262,12 @@ def simulate(layout, start, seed, policy, shield, trial, mode, all_methods=False
     selected = tuple(methods) if methods is not None else (r.ORDER if all_methods else r.CORE)
     if not selected or len(set(selected)) != len(selected) or not set(selected) <= set(r.METHODS):
         raise ValueError('Invalid methods')
-    # The six-policy presentation preserves the unshielded control even with protection enabled.
     runs = [trace(m, seed, layout, start, policy, shield and (methods is None or m != 'unshielded'), trial, mode) for m in selected]
     if methods is not None:
         for run in runs:
             run['shield'] = bool(shield and run['method'] != 'unshielded')
     if not shield:
         assert all((not x['interventions'] and all((t['proposal'] == t['executed'] for t in x['trajectory'])) for x in runs))
-    # Reference distance is computed after all trajectories, solely for display.
     manifest = layout_manifest(layout)
     optimal_steps = r.env_from_manifest(manifest).distances_to_goal()[tuple(start)]
     return dict(map=manifest, runs=runs, layout=layout, start=list(start), seed=seed, policy=policy, shield=shield, trial=trial, mode=mode, temperature=MODES[mode], optimal_steps=optimal_steps)
@@ -333,7 +321,6 @@ def make_html():
     h = h.replace("$('policy').onchange=updateTable;", "$('policy').onchange=updateTable;$('mode').onchange=()=>{updateTable();run()};")
     h = h.replace("$('layout').value='rooms';", "$('layout').value='final_test_1';")
     h = h.replace('<button id="random">Random start</button>', '<button id="random">Random start</button><button id="fresh">New unseen map</button>')
-    # Compact benchmark: show only the policies currently displayed, with full controls retained.
     a = h.index('function updateTable(){')
     b = h.index('async function run(){', a)
     h=h[:a]+"""function updateTable(){if(!meta)return;let mode=$('mode').value,p=$('policy').value,m=$('layout').value;let groups=meta.aggregate[mode][p],a=groups[m],held=groups.fresh_random_test,base=meta.aggregate.matched_original[p].fresh_random_test;let visible=data?new Set(data.runs.map(r=>r.method)):null;let cell=r=>r?`${r.success.toFixed(1)}% / ${r.collision.toFixed(1)}% / ${r.timeout.toFixed(1)}%`:'Live only';$('bench').textContent='Success / collision / timeout. Shield OFF; three training seeds. '+(p==='stochastic'?'Five rollouts per start.':'One greedy rollout per start.');$('summary').innerHTML='<table><tr><th>Method</th><th>Selected map</th><th>12 unseen maps</th><th>Without symmetry (T=0.15)</th></tr>'+held.map((r,i)=>visible&&!visible.has(r.method)?'':`<tr><td>${r.label}</td><td>${cell(a&&a[i])}</td><td>${cell(r)}</td><td>${cell(base[i])}</td></tr>`).join('')+'</table>';}
@@ -341,7 +328,6 @@ def make_html():
     h = h.replace("$('pause').onclick=", "$('fresh').onclick=async()=>{try{const seed=crypto.getRandomValues(new Uint32Array(1))[0];const name='live_'+seed;const res=await fetch('/fresh?seed='+seed);const map=await res.json();if(!res.ok)throw Error(map.error);meta.maps[name]=map;$('layout').add(new Option('Live unseen '+seed,name));$('layout').value=name;starts();run()}catch(e){$('error').textContent=e.message}};$('pause').onclick=")
     h = h.replace('Three matched training seeds · independent inference extension', 'Double DQN · Frozen policies')
     h = h.replace('<style>', '<style>.advanced .field{display:inline-grid;margin:4px 8px 4px 0}.details{display:none}body:has(#advanced[open]) .details{display:block}#advanced{margin:4px 0 12px;color:#43546a}#advanced summary{cursor:pointer} ')
-    # Put specialist controls in one expandable section; keep all functionality.
     import re
     advanced = []
     for pattern in [r'<label class="field">Training seed.*?</label>', r'<label class="field">Inference.*?</label>', r'<label class="field">Policy.*?</label>', r'<label class="field">Live trial seed.*?</label>', r'<label><input type="checkbox" id="all">.*?</label>', r'<button id="step">.*?</button>', r'<label class="field">Speed.*?</label>']:
@@ -353,22 +339,18 @@ def make_html():
 
     h = h.replace('<h2>Measured outcomes — shield OFF</h2>', '<h2>Recorded benchmark — shield OFF</h2>')
     h = h.replace('A run is one illustrative trial; the aggregate benchmark below includes every reachable start.', 'A live run is illustrative, not a benchmark. New unseen maps are generated without training or outcome selection.')
-    # Keep the benchmark and animated trajectories tied to the run that actually executed.
     h = h.replace('Graduate RL project · Actual trained Double DQN checkpoints · Double DQN · Frozen policies', 'Frozen Double DQN policies · Navigation extension')
     h = h.replace("let mode=$('mode').value,p=$('policy').value,m=$('layout').value;", "let mode=data?data.mode:$('mode').value,p=data?data.policy:$('policy').value,m=data?data.layout:$('layout').value;")
     h = h.replace("'Success / collision / timeout. Shield OFF; three training seeds. '", "'Success / collision / timeout. Recorded shield-off benchmark; three training seeds. '+meta.modes[mode]+'. '")
     h = h.replace('<th>Without symmetry (T=0.15)</th>', '<th>Original Q (T=0.15 control)</th>')
     h = h.replace("$('layout').onchange=()=>{starts();updateTable()};$('policy').onchange=updateTable;$('mode').onchange=()=>{updateTable();run()};", "$('layout').onchange=()=>{starts();run()};$('policy').onchange=run;$('mode').onchange=run;['start','seed','trial','shield','all'].forEach(k=>$(k).onchange=run);")
-    # An overlapping line does not show backtracking. Label repeated visits without changing paths.
     h = h.replace("ctx.stroke();for(let z=0;z<j;z++)if(tr[z].intervened)", "ctx.stroke();let visits=new Map();for(let z=0;z<=j;z++){let key=tr[z].pos.join(',');if(z===0||key!==tr[z-1].pos.join(','))visits.set(key,(visits.get(key)||0)+1);}for(let [key,count] of visits){if(count<2)continue;let [vy,vx]=key.split(',').map(Number);ctx.fillStyle='#754a12';ctx.font='bold 12px system-ui';ctx.textAlign='right';ctx.fillText('×'+count,(vx+1)*k-3,vy*k+13);}for(let z=0;z<j;z++)if(tr[z].intervened)")
     h = h.replace("${status} · ${j} steps · ${hit} interventions", "${status} · ${j} steps · ${hit} interventions · ${[...visits.values()].reduce((sum,v)=>sum+v-1,0)} revisits${end?' · '+r.unsafe+' unsafe proposals':''}")
     h = h.replace("· frame ${t}/${max}", "· ${meta.modes[data.mode]} · start (${data.start.join(', ')}) · seed ${data.seed} · trial ${data.trial} · frame ${t}/${max}")
     h = h.replace('Blue: learned trajectory · Gold: goal · Dark gray: wall · Red ring: shield intervened.', 'Blue: learned trajectory · Gold: goal · Dark gray: wall · Red ring: shield intervened · ×N: number of visits to a cell (backtracking).')
-    # A collision leaves the position unchanged; draw the attempted direction explicitly.
     h = h.replace("let st=$('stats'+i);", "if(end&&r.collision){let [dy,dx]=[[-1,0],[0,1],[1,0],[0,-1]][tr[j-1].executed];let cx=(x+.5)*k,cy=(y+.5)*k,tx=Math.max(7,Math.min(393,cx+dx*k*.8)),ty=Math.max(7,Math.min(393,cy+dy*k*.8));ctx.strokeStyle='#b42b36';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(tx,ty);ctx.moveTo(tx-5,ty-5);ctx.lineTo(tx+5,ty+5);ctx.moveTo(tx-5,ty+5);ctx.lineTo(tx+5,ty-5);ctx.stroke();}let st=$('stats'+i);")
     h = h.replace("· frame ${t}/${max}", "· shortest possible: ${data.optimal_steps} steps (reference only) · frame ${t}/${max}")
     h = h.replace("×N: number of visits to a cell (backtracking).", "×N: number of visits to a cell (backtracking) · Red X: attempted collision. Shortest-path length is calculated after the runs for comparison only.")
-    # Ignore obsolete requests so a late failure cannot overwrite a newer result.
     h = h.replace("}catch(e){$('error').textContent=e.message;$('status').textContent='';}finally", "}catch(e){if(id===request){$('error').textContent=e.message;$('status').textContent='';$('boards').replaceChildren();data=null;}}finally")
     h = h.replace("<th>Original Q (T=0.15 control)</th>", "<th>Original Q control</th>")
     return h

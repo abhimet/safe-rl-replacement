@@ -1,4 +1,3 @@
-"""Presentation-only HTML and archived-results rendering. No policy code."""
 import csv
 import html
 import json

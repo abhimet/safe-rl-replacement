@@ -1,4 +1,3 @@
-"""Safety-mask behavior of the preference loss."""
 import sys
 from pathlib import Path
 import torch

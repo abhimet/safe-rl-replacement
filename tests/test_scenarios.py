@@ -61,8 +61,8 @@ def test_scenario_evaluation_rows_are_consistent(tmp_path):
     assert [r["scenario_id"] for r in rows] == [s["id"] for s in expected]
     for r in rows:
         outcome = int(r["success"]) + int(r["collision"]) + int(r["timeout"])
-        assert outcome == 1  # exactly one way to end an episode
-        assert int(r["interventions"]) == 0  # shield is off
+        assert outcome == 1
+        assert int(r["interventions"]) == 0
         assert int(r["unsafe_proposals"]) >= int(r["collision"])
         assert int(r["steps"]) <= 100
     assert summary["overall"]["episodes"] == len(expected)
@@ -77,14 +77,12 @@ def test_scenario_evaluation_rejects_position_mode_model(tmp_path):
         evaluate(str(model), output=str(tmp_path / "x.csv"), scenarios=str(DEFAULT_PATH))
 
 
-# ---- Version 2: official evaluation set (v1 above stays frozen) ----
 import csv
 import hashlib
 import shutil
 from collections import Counter
 
 from make_eval_scenarios import V2_PATH, holdout_suite
-
 
 
 @pytest.fixture(scope="module")

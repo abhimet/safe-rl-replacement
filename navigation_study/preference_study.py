@@ -17,16 +17,11 @@ STEPS = 20000
 TEST_SEED = 20261210
 
 def safe_preference_loss(q, teacher, safe):
-    # Sharpen the frozen teacher's distribution only among shield-approved actions.
     t = (teacher.detach() / 0.05).masked_fill(~safe, -1e9)
     s = (q / 0.15).masked_fill(~safe, -1e9)
     return (t.softmax(1)*(t.log_softmax(1) - s.log_softmax(1))).sum(1).mean()
 
 def all_unsafe_margin_loss(q, safe, margin=1.0):
-    # Training-only worst-unsafe hinge; detach the safe reference.
-    #
-    # Unlike proposal-conditioned feedback, every replay state with an unsafe
-    # alternative contributes, using the same shield labels already in replay.
     valid = safe.any(1) & (~safe).any(1)
     if not bool(valid.any()):
         return q.sum() * 0.0
@@ -46,11 +41,11 @@ class PreferenceAgent(DQNAgent):
         q_all = self.online(states)
         current = q_all.gather(1, b["actions"].unsqueeze(1)).squeeze(1)
         with torch.no_grad():
-            next_online = self.online(next_states)  # online net picks the action...
+            next_online = self.online(next_states)
             if self.backup_mode == "shield_safe":
                 next_online = next_online.masked_fill(~(masks | dones.unsqueeze(1)), -torch.inf)
             next_actions = next_online.argmax(dim=1, keepdim=True)
-            next_values = self.target(next_states).gather(1, next_actions).squeeze(1)  # ...target net values it
+            next_values = self.target(next_states).gather(1, next_actions).squeeze(1)
             targets = rewards + b["discounts"] * next_values * (~dones).float()
 
         loss = F.smooth_l1_loss(current, targets)

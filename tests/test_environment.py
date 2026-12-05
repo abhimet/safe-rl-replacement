@@ -3,7 +3,6 @@ import random
 import pytest
 
 ORIGINAL_6X6_OBSTACLES = {(1, 1), (1, 2), (2, 4), (3, 1), (3, 3), (4, 3)}
-# Expected values were computed by a BFS written separately from environment.py.
 EXPECTED_LAYOUTS = {
     'rooms': (15, {(0, 0): 18, (0, 9): 15, (6, 0): 12}),
     'zigzag': (28, {(0, 0): 38, (4, 9): 19, (8, 0): 10}),
@@ -55,7 +54,7 @@ def test_layout_configuration_and_paths(name):
     distances = env.distances_to_goal()
     assert env.size == 10 and env.goal == EXPECTED_GOALS.get(name, (9, 9))
     assert len(env.obstacles) == obstacle_count
-    assert len(distances) == 100 - obstacle_count  # every free cell reaches the goal
+    assert len(distances) == 100 - obstacle_count
     assert set(env.starts) == set(start_distances)
     assert {start: distances[start] for start in env.starts} == start_distances
     assert max(start_distances.values()) < env.max_steps
@@ -160,10 +159,10 @@ def test_invalid_reset_start_is_rejected(bad_start):
         env.reset(options={'start': bad_start})
 
 @pytest.mark.parametrize('kwargs', [
-    {'size': 3, 'obstacles': {(1, 1)}, 'start': (1, 1)},  # on an obstacle
-    {'size': 3, 'obstacles': set(), 'start': (2, 2)},  # on the goal
-    {'size': 3, 'obstacles': set(), 'start': (3, 0)},  # outside
-    {'size': 3, 'obstacles': {(1, 0), (1, 1), (1, 2)}, 'start': (0, 0)},  # unreachable goal
+    {'size': 3, 'obstacles': {(1, 1)}, 'start': (1, 1)},
+    {'size': 3, 'obstacles': set(), 'start': (2, 2)},
+    {'size': 3, 'obstacles': set(), 'start': (3, 0)},
+    {'size': 3, 'obstacles': {(1, 0), (1, 1), (1, 2)}, 'start': (0, 0)},
     {'size': 3, 'obstacles': set(), 'goal': (5, 5)},
     {'size': 3, 'obstacles': {(2, 2)}, 'goal': (2, 2)},
     {'size': 3, 'obstacles': set(), 'starts': []},
@@ -179,18 +178,17 @@ def test_invalid_configuration_is_rejected(kwargs):
         GridWorld(**kwargs)
 
 @pytest.mark.parametrize('rows', [
-    ('S.', '.G', '..'),  # not square
-    ('S.', '..'),  # no goal
-    ('..', '.G'),  # no start
-    ('SG', 'G.'),  # two goals
-    ('S?', '.G'),  # unknown symbol
+    ('S.', '.G', '..'),
+    ('S.', '..'),
+    ('..', '.G'),
+    ('SG', 'G.'),
+    ('S?', '.G'),
 ])
 def test_malformed_layouts_are_rejected(rows):
     with pytest.raises(ValueError):
         parse_layout(rows)
 
 
-# --- Sai: environment validation additions (Task 1) ---
 import numpy as np
 
 TEN_BY_TEN = [name for name in sorted(LAYOUTS) if GridWorld(layout=name).size == 10]
@@ -213,7 +211,7 @@ def test_map_observation_encodes_position_goal_and_obstacles(name):
 def test_map_observation_distinguishes_layouts_with_equal_dimension():
     observations = {name: GridWorld(layout=name, observation_mode='map').reset(
         options={'start': (0, 0)})[0] for name in TEN_BY_TEN}
-    assert len({obs.shape for obs in observations.values()}) == 1  # train.py multi-layout requirement
+    assert len({obs.shape for obs in observations.values()}) == 1
     names = list(observations)
     for i, a in enumerate(names):
         for b in names[i + 1:]:
@@ -225,7 +223,7 @@ def test_map_observation_tracks_movement():
     first, _ = env.reset(options={'start': (0, 0)})
     moved, *_ = env.step(1)
     assert moved[:2].tolist() == pytest.approx([0.0, 1 / 9])
-    assert np.array_equal(first[2:], moved[2:])  # goal and map are static
+    assert np.array_equal(first[2:], moved[2:])
 
 
 @pytest.mark.parametrize('name', TEN_BY_TEN)

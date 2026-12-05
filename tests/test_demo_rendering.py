@@ -1,4 +1,3 @@
-"""Regression checks for the classroom demonstration and its archived results."""
 from navigation_study import demo
 
 

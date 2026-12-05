@@ -1,4 +1,3 @@
-"""The frozen protocol, the protocol runner, determinism and reproduce.py."""
 import csv
 import inspect
 import json
@@ -13,8 +12,6 @@ from replacement import FEEDBACK_MODES, METHODS
 from run_experiments import load_protocol, parse_config, run_matches, run_protocol
 
 
-# ---- frozen protocol ----
-
 def test_repository_protocol_is_valid():
     protocol, _ = load_protocol(ROOT / "configs" / "final_protocol.json")
     tiers = protocol["tiers"]
@@ -24,7 +21,7 @@ def test_repository_protocol_is_valid():
     configs = [parse_config(c) for c in tiers["full"]["configs"]]
     assert {m for m, _ in configs} == set(METHODS)
     assert {mode for _, mode in configs} == set(FEEDBACK_MODES)
-    assert "fabr_v2_fixedtarget" not in protocol["methods"]  # always shares fabr_v2's settings
+    assert "fabr_v2_fixedtarget" not in protocol["methods"]
 
 
 def test_run_protocol_takes_no_training_settings():
@@ -67,7 +64,7 @@ def test_protocol_is_the_only_source_of_run_settings(small_protocol):
     root, path, protocol = small_protocol
     out = root / "out"
     run_protocol(path, "t", out, seeds=[1])
-    assert not (out / "credit" / "runs" / "fabr_fixed_seed1").exists()  # waits for every fabr seed
+    assert not (out / "credit" / "runs" / "fabr_fixed_seed1").exists()
     run_protocol(path, "t", out, seeds=[2])
     beta = json.loads((out / "credit" / "fabr_fixed_beta.json").read_text())["fixed_beta"]
     _, digest = load_protocol(path)
@@ -130,15 +127,13 @@ def test_legacy_summaries_still_match():
     assert not run_matches(legacy, "highest_q", {**kwargs, "n_step": 3})
 
 
-# ---- reproduce.py ----
-
 def test_verify_is_exact_except_last_bits_of_float_averages():
     import reproduce
     stored = {"model": "a", "scenario_version": 2, "overall": {"success_rate": 0.25, "average_reward": -9.981755593803792,
                                         "average_steps": 40.0}}
     same = {"model": "b", "scenario_version": 2,
             "overall": {**stored["overall"], "average_reward": -9.981755593803786}}
-    assert reproduce.summary_mismatches(stored, same) == []          # ~6e-15: summation order only
+    assert reproduce.summary_mismatches(stored, same) == []
     worse = {"scenario_version": 2, "overall": {**same["overall"], "success_rate": 0.2525}}
     assert reproduce.summary_mismatches(stored, worse) == ["overall:success_rate"]
     far = {"scenario_version": 3, "overall": {**stored["overall"], "average_reward": -9.98}}

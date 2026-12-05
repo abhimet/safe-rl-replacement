@@ -1,10 +1,4 @@
-"""Figures for a finished run_experiments.py output directory.
-
-    python plots.py --results results/core             # writes results/core/figures/*.png
-
-Works for protocol outputs (rows keyed by config "method@mode", runs under <mode>/runs/)
-and for legacy single-setting outputs (rows keyed by method, runs under runs/).
-"""
+"""Figures for a finished run_experiments.py output directory."""
 import argparse
 import csv
 import warnings
@@ -19,7 +13,6 @@ import numpy as np  # noqa: E402
 from replacement import FEEDBACK_MODES, METHODS  # noqa: E402
 from run_experiments import GROUPS, TUNING_GROUPS  # noqa: E402
 
-# Fixed colour per method (validated categorical palette; colour follows the method).
 COLORS = {"fabr": "#257de0", "highest_q": "#f47230", "random_safe": "#00b894",
           "adaptive_mix": "#f2a600", "value_penalty": "#ee7fac", "unshielded": "#008a17",
           "fabr_fixed": "#6a4ce2", "fabr_v2": "#0b3c8c", "fabr_v2_fixedtarget": "#7fb2f0"}
@@ -107,7 +100,6 @@ def success_by_group(agg, out):
 
 
 def outcomes(agg, out):
-    # Stacked success / collision / timeout per method, one panel per group.
     key = row_key(agg)
     methods = present({r[key] for r in agg})
     cells = {(r[key], r["group"]): r for r in agg}
@@ -134,9 +126,6 @@ def outcomes(agg, out):
 
 
 def binned_training(results, bins=40):
-    # {name: {field: (x, mean over seeds)}} for per-step rates over training.
-    #
-    # name is the method (legacy layout runs/) or "method@mode" (protocol layout <mode>/runs/).
     curves = defaultdict(lambda: defaultdict(list))
     paths = [(p, None) for p in Path(results, "runs").glob("*/*_seed*.csv")]
     paths += [(p, p.parents[2].name) for p in Path(results).glob("*/runs/*/*_seed*.csv")]
@@ -200,7 +189,7 @@ def beta_trace(results, out):
             binned.append(per_bin)
             ax.plot(x, per_bin, color=COLORS["fabr"], linewidth=0.8, alpha=0.3, linestyle=style)
         if binned:
-            with warnings.catch_warnings():  # bins no seed reached are NaN by design
+            with warnings.catch_warnings():
                 warnings.simplefilter("ignore", RuntimeWarning)
                 ax.plot(x, np.nanmean(binned, axis=0), color=COLORS["fabr"], linewidth=2.2, linestyle=style,
                         label=f"{label(name)} β (mean over seeds)")

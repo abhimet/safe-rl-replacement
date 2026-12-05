@@ -1,4 +1,3 @@
-"""Tuning (tune.py): dev maps only, fixed selection rules, round 2, protocol proposals."""
 import json
 
 import pytest
@@ -9,8 +8,6 @@ from evaluate import load_scenarios
 from make_eval_scenarios import ROOT, V2_PATH
 from run_experiments import load_protocol
 
-
-# ---- tuning only sees development maps ----
 
 def test_tuning_refuses_held_out_maps(tmp_path):
     import tune
@@ -29,11 +26,11 @@ def test_tuning_selection_rules(tmp_path, monkeypatch):
     import tune
 
     def fake(directory, method, seed, kw):
-        familiar = 0.30 + 0.10 * (kw["n_step"] == 3) + 0.01 * (kw["lr"] == 3e-4)  # lr gain < 2 pp
+        familiar = 0.30 + 0.10 * (kw["n_step"] == 3) + 0.01 * (kw["lr"] == 3e-4)
         familiar += {50000: 0.0, 100000: 0.05, 150000: 0.12}[kw["steps"]]
         score = 0.1
         if method == "value_penalty":
-            score = {2.0: 0.4, 5.0: 0.4}.get(kw["penalty"], 0.1)  # tie: the earlier one wins
+            score = {2.0: 0.4, 5.0: 0.4}.get(kw["penalty"], 0.1)
         if method == "fabr_v2":
             score = 0.2 + 0.1 * (kw["margin_lambda"] == 0.5) + 0.1 * (kw["margin"] == 2.0) \
                 - 0.05 * kw["margin_stop_grad"]
@@ -48,7 +45,7 @@ def test_tuning_selection_rules(tmp_path, monkeypatch):
         getattr(tuner, stage)()
     sel = tuner.selected
     assert sel["train"]["n_step"] == 3 and sel["train"]["lr"] == 1e-4
-    assert sel["steps"] == 150000  # 100k < 50% familiar and 150k adds >= 5 pp
+    assert sel["steps"] == 150000
     assert sel["value_penalty"] == {"penalty": 2.0}
     assert sel["fabr_v2"] == {"margin": 2.0, "margin_lambda": 0.5, "margin_stop_grad": False}
     trials = [r for r in tuner.log if r["stage"] == "fabr_v2"]
@@ -86,11 +83,10 @@ def test_round2_keeps_conv_only_for_a_2pp_dev_gain(tmp_path, monkeypatch, gain, 
     for stage in tune.ROUND_STAGES[2]:
         getattr(tuner, stage)()
     assert (tuner.selected["train"].get("architecture") == "conv") == kept
-    assert "shaping" not in tuner.selected["train"]  # +1 pp is below the 2 pp rule
+    assert "shaping" not in tuner.selected["train"]
     phi = [kw for m, kw in seen if m == "highest_q" and kw.get("shaping") == "distance"]
-    assert phi and all((kw.get("architecture") == "conv") == kept for kw in phi)  # tested on the winner
+    assert phi and all((kw.get("architecture") == "conv") == kept for kw in phi)
     assert tuner.selected["steps"] == 100000 and tuner.selected["train"]["n_step"] == 3
-    # the method grids run at the chosen navigation settings, with the same sizes as round 1
     for method in ("value_penalty", "fabr_v2"):
         runs = [kw for m, kw in seen if m == method]
         assert len(runs) == 12 and all((kw.get("architecture") == "conv") == kept for kw in runs)

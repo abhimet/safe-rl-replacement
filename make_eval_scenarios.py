@@ -1,18 +1,3 @@
-"""Generate (or check) the frozen shield-off evaluation scenario sets.
-
-One deterministic scenario per reachable, non-goal free cell of every layout.
-Evaluation is greedy and GridWorld is deterministic, so each scenario is one
-episode; `seed` is recorded only as metadata for reproducibility.
-
-Version 1 (frozen 2026-11-22) is kept byte-for-byte. Version 2 (frozen
-2026-11-23) is the official evaluation set: it adds the fixed random-obstacle
-holdout suite (configs/holdout_suite) and reclassifies `clutter` as
-development-inspected. See docs/EXPERIMENTS.md#evaluation-protocol.
-
-    python make_eval_scenarios.py --version 2            # write evaluation_scenarios_v2.json
-    python make_eval_scenarios.py --version 2 --check    # fail if the committed file drifted
-    python make_eval_scenarios.py --check                # same for v1
-"""
 import argparse
 import hashlib
 import json
@@ -31,7 +16,6 @@ DEFAULT_PATH = ROOT / "evaluation_scenarios.json"
 V2_PATH = ROOT / "evaluation_scenarios_v2.json"
 PATHS = {1: DEFAULT_PATH, 2: V2_PATH}
 
-# Version 2 grouping. `split` decides how a map may be reported; `family` says how it was built.
 V2_FROZEN = "2026-11-23"
 V2_DEV_INSPECTED = ("clutter",)
 V2_HELDOUT_DESIGNED = ("pillars", "spiral")

@@ -1,7 +1,3 @@
-"""Matched preemptive action masking baseline, inspired by Krasowski et al. (TMLR 2023).
-Not a reproduction of their full benchmark. Same demonstration initialization, state sampling,
-Double DQN updates and inference as navigation extension. No mask at shield-off evaluation.
-"""
 import argparse, csv
 from pathlib import Path
 import numpy as np

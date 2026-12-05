@@ -1,4 +1,3 @@
-"""Double DQN agent with an optional shield-safe bootstrap target and margin loss."""
 import random
 
 import numpy as np
@@ -8,7 +7,6 @@ from torch.nn import functional as F
 
 
 class QNetwork(nn.Module):
-    # Plain MLP on the raw observation.
 
     def __init__(self, input_dim=104):
         super().__init__()
@@ -24,11 +22,6 @@ class QNetwork(nn.Module):
 
 
 class SpatialQNetwork(nn.Module):
-    # MLP with features computed from the map observation.
-    #
-    # Adds one-hot agent and goal planes, the 5x5 wall patch around the agent
-    # and the goal-relative offset. These are deterministic functions of the
-    # observation (position, goal, occupancy grid); nothing is masked.
 
     def __init__(self, input_dim=104):
         super().__init__()
@@ -69,11 +62,6 @@ class SpatialQNetwork(nn.Module):
 
 
 class ConvQNetwork(nn.Module):
-    # Convolutional Q-network on the map observation.
-    #
-    # The observation (agent, goal, wall grid) becomes three 10x10 planes: walls, agent (one-hot)
-    # and goal (one-hot). The wall plane is padded with walls (value 1) so the grid edge looks like
-    # a wall, then two 3x3 convolutions and an MLP head give the 4 action values. Nothing is masked.
 
     def __init__(self, input_dim=104, channels=(16, 32), hidden=128):
         super().__init__()
@@ -83,7 +71,7 @@ class ConvQNetwork(nn.Module):
             raise ValueError("conv network needs a map observation (4 + square grid)")
         self.size, self.input_dim = size, input_dim
         c1, c2 = channels
-        self.conv = nn.Sequential(nn.Conv2d(3, c1, 3), nn.ReLU(),            # (size+2)^2 -> size^2
+        self.conv = nn.Sequential(nn.Conv2d(3, c1, 3), nn.ReLU(),
                                   nn.Conv2d(c1, c2, 3, padding=1), nn.ReLU())
         self.head = nn.Sequential(nn.Linear(c2 * cells, hidden), nn.ReLU(), nn.Linear(hidden, 4))
 
@@ -127,7 +115,7 @@ def network_from_weights(weights):
         model.eval()
         return model
     dim = int(weights["net.0.weight"].shape[1])
-    area = (dim - 31) // 3  # spatial first layer has 31 + 3 * area inputs
+    area = (dim - 31) // 3
     side = int(area ** .5) if area > 0 else 0
     if dim >= 43 and (dim - 31) % 3 == 0 and side * side == area:
         model = create_network(4 + area, "spatial")
@@ -139,11 +127,6 @@ def network_from_weights(weights):
 
 
 class ReplayBuffer:
-    # Fixed-capacity ring buffer of transitions, stored in numpy arrays.
-    #
-    # ``sample`` draws logical indices (0 = oldest) with ``rng.sample(range(len), k)``.
-    # That is the same draw ``rng.sample(deque, k)`` makes, so batches match a
-    # ``deque(maxlen=capacity)`` buffer exactly.
 
     def __init__(self, capacity, state_dim):
         if capacity < 1:
@@ -168,7 +151,7 @@ class ReplayBuffer:
         if self.size < self.capacity:
             i = self.size
             self.size += 1
-        else:  # overwrite the oldest entry, like deque(maxlen=...)
+        else:
             i = self.oldest
             self.oldest = (self.oldest + 1) % self.capacity
         self.states[i], self.actions[i], self.rewards[i] = state, action, reward
@@ -185,7 +168,6 @@ class ReplayBuffer:
 
 
 def action_mask(actions):
-    # Boolean mask of length 4; None means every action is allowed.
     mask = np.ones(4, dtype=np.bool_)
     if actions is not None:
         mask[:] = False
@@ -194,15 +176,6 @@ def action_mask(actions):
 
 
 def margin_loss(q_all, proposed, safe_mask, intervened, margin, kind="hinge", stop_grad=False):
-    # Large-margin loss on blocked proposals (FABR v2; cf. DQfD, Hester et al. 2018).
-    #
-    # For each intervened sample, d = Q(s, a_prop) - (max_{a in safe(s)} Q(s, a) - margin):
-    #     kind="hinge"         relu(d): zero once the blocked action sits `margin` below the
-    #                          best safe action, so the loss switches itself off
-    #     kind="fixed_target"  d ** 2: bounded and two-sided; keeps pulling Q(s, a_prop) to
-    #                          exactly `margin` below the best safe action (ablation)
-    # Returns the mean over intervened samples (0 if there are none). With stop_grad the
-    # max over safe actions is treated as a constant.
     if kind not in MARGIN_KINDS:
         raise ValueError(f"Unknown margin loss kind: {kind}")
     if not bool(intervened.any()):
@@ -217,11 +190,6 @@ def margin_loss(q_all, proposed, safe_mask, intervened, margin, kind="hinge", st
 
 
 class DQNAgent:
-    # Double DQN. With backup_mode='shield_safe' the bootstrap action is chosen
-    # only among actions the shield allows in the next state.
-    #
-    # ``margin_config`` = dict(kind, margin, weight, stop_grad) adds
-    # ``weight * margin_loss(...)`` to the TD loss (FABR v2); None disables it.
 
     def __init__(self, input_dim, seed=42, lr=1e-4, gamma=0.99, batch_size=64,
                  capacity = 10000, target_sync = 100, backup_mode = "standard", architecture = "spatial",
@@ -251,7 +219,6 @@ class DQNAgent:
             return self.online(torch.as_tensor(observation, dtype=torch.float32)).numpy()
 
     def act(self, observation, epsilon=0.0):
-        # Epsilon-greedy proposal (before any shield).
         return self.act_with_q(observation, epsilon)[0]
 
     def act_with_q(self, observation, epsilon=0.0):
@@ -262,9 +229,6 @@ class DQNAgent:
 
     def remember(self, state, action, reward, next_state, done, next_safe_actions=None,
                  discount=None, proposed=None, intervened=False, safe_actions=None):
-        # Store one transition. ``discount`` multiplies the bootstrap value (gamma ** n for an
-        # n-step return; default gamma). ``proposed``/``intervened``/``safe_actions`` describe the
-        # state s and are only used by the margin loss.
         if self.backup_mode == "shield_safe" and not done and not next_safe_actions:
             raise ValueError("shield_safe backup needs the next state's safe actions")
         if intervened and (proposed is None or safe_actions is None):
@@ -286,11 +250,11 @@ class DQNAgent:
         q_all = self.online(states)
         current = q_all.gather(1, b["actions"].unsqueeze(1)).squeeze(1)
         with torch.no_grad():
-            next_online = self.online(next_states)  # online net picks the action...
+            next_online = self.online(next_states)
             if self.backup_mode == "shield_safe":
                 next_online = next_online.masked_fill(~(masks | dones.unsqueeze(1)), -torch.inf)
             next_actions = next_online.argmax(dim=1, keepdim=True)
-            next_values = self.target(next_states).gather(1, next_actions).squeeze(1)  # ...target net values it
+            next_values = self.target(next_states).gather(1, next_actions).squeeze(1)
             targets = rewards + b["discounts"] * next_values * (~dones).float()
 
         loss = F.smooth_l1_loss(current, targets)

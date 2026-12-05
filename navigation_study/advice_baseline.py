@@ -1,7 +1,3 @@
-"""Discrete ADVICE adaptation, not a reproduction of continuous DDPG.
-Uses actual selected transition outcomes only, no exact shield labels.
-Threshold update uses 100-transition blocks rather than trajectory episodes.
-"""
 import argparse, csv, json, time
 from pathlib import Path
 import numpy as np

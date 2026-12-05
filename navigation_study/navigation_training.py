@@ -1,9 +1,4 @@
-"""FABR navigation learning study and interactive demo. Exact source for the tested post-hoc pilot.
-This module and its artifacts live together under navigation_study/.
-From repository root: python project.py verify-navigation
-All inference uses a neural network's learned Q-values; no planner or safety mask when shield is off.
-The original frozen study is retained separately. This is demonstration-initialized Double DQN.
-"""
+"""FABR navigation learning study and interactive demo. Exact source for the tested post-hoc pilot."""
 import argparse, csv, hashlib, json, math, random, time
 from pathlib import Path
 from functools import lru_cache

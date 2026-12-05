@@ -1,4 +1,3 @@
-"""Official Gymnasium API checks and dynamics parity against the prior archive."""
 import hashlib
 import json
 import numpy as np
@@ -7,9 +6,6 @@ from environment import GridWorld, LAYOUTS, generate_training_pool
 
 
 def dynamics_digest():
-    # Hash every one-step outcome from every reachable cell of six layouts
-    # and three generated maps, plus seeded resets and truncation checks.
-    # The reference hash was obtained from the unmodified fallback environment.
     h = hashlib.sha256()
     def record(value):
         h.update(json.dumps(value, sort_keys=True, separators=(',', ':')).encode())

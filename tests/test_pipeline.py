@@ -1,4 +1,3 @@
-"""End-to-end: run_experiments -> plots -> demo, on a tiny budget."""
 import csv
 import json
 

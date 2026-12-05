@@ -1,8 +1,4 @@
-"""Read-only verification and paired analysis of the shipped extension.
-Run from repository root: python navigation_study/validate_navigation_results.py [--full].
-No training. --full recomputes every published extension CSV; default checks
-all policy artifacts and representative trajectories on all 14 maps.
-"""
+"""Read-only verification and paired analysis of the shipped extension."""
 
 import argparse
 import csv

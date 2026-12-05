@@ -1,4 +1,3 @@
-"""Feedback modes, n-step returns, replay buffer, FABR v2's margin loss, networks, metrics."""
 import csv
 import random
 from collections import deque
@@ -25,15 +24,12 @@ VALID = ([(m, mode) for m in LEGACY_SHIELDED for mode in ("none", "cf", "credit"
          + [(m, "margin") for m in MARGIN_METHODS])
 
 
-
-# ---- feedback modes ----
-
 def test_feedback_mode_resolution_and_legacy_aliases():
-    assert resolve_feedback_mode("highest_q") == "cf"  # historical default
+    assert resolve_feedback_mode("highest_q") == "cf"
     assert resolve_feedback_mode("highest_q", collision_feedback=False) == "none"
     assert resolve_feedback_mode("highest_q", "credit") == "credit"
     assert resolve_feedback_mode("fabr_v2") == "margin"
-    assert resolve_feedback_mode("fabr_v2", collision_feedback=True) == "margin"  # legacy flag ignored
+    assert resolve_feedback_mode("fabr_v2", collision_feedback=True) == "margin"
     assert resolve_feedback_mode("unshielded", "cf") == "none"
     for bad in [("highest_q", "margin", None), ("fabr_v2", "cf", None), ("highest_q", "none", True),
                 ("unshielded", "margin", None), ("highest_q", "oracle", None)]:
@@ -73,13 +69,13 @@ def test_credit_stores_proposal_with_the_replacements_outcome(tmp_path, monkeypa
     monkeypatch.setattr(environment.GridWorld, "step", spy_step)
     monkeypatch.setattr(Replacer, "choose", spy_choose)
     tiny("highest_q", tmp_path, feedback_mode="credit")
-    assert len(stored) == len(steps) == len(choices) == 150  # no executed (or cf) transition added
+    assert len(stored) == len(steps) == len(choices) == 150
     interventions = 0
     for (state, action, reward, next_state, _), (obs, env_reward), (proposed, executed, hit, safe) in zip(
             stored, steps, choices):
-        assert action == proposed                      # credited to the blocked proposal ...
-        assert np.array_equal(next_state, obs)         # ... with the replacement's next state ...
-        assert abs(reward - env_reward) <= 4.0 + 1e-6  # ... and its reward (+ shaping in [-4, 4])
+        assert action == proposed
+        assert np.array_equal(next_state, obs)
+        assert abs(reward - env_reward) <= 4.0 + 1e-6
         if hit:
             interventions += 1
             assert proposed not in safe and executed in safe and env_reward > -10
@@ -118,20 +114,18 @@ def test_fabr_v2_executes_the_highest_q_safe_action(method):
     assert method in replacement.HIGHEST_Q_METHODS
 
 
-# ---- n-step returns ----
-
 def test_nstep_returns_discounts_and_flushes():
     n = NStep(3, 0.5)
     assert n.add("s0", 0, 1.0, "s1", False, [0], None, False) == []
     assert n.add("s1", 1, 2.0, "s2", False, [0], None, False) == []
     out = n.add("s2", 2, 4.0, "s3", False, [1], "x", False)
     assert out == [("s0", 0, 1 + 0.5 * 2 + 0.25 * 4, "s3", False, [1], 0.125, None)]
-    out = n.add("s3", 3, 8.0, "s4", True, None, None, True)  # terminal: flush everything
+    out = n.add("s3", 3, 8.0, "s4", True, None, None, True)
     assert [(o[0], o[2], o[3], o[4], o[6]) for o in out] == [
         ("s1", 2 + 0.5 * 4 + 0.25 * 8, "s4", True, 0.125), ("s2", 4 + 0.5 * 8, "s4", True, 0.25),
         ("s3", 8.0, "s4", True, 0.5)]
     assert not n.pending
-    m = NStep(3, 0.5)  # time limit: flushed, but still bootstraps (done=False)
+    m = NStep(3, 0.5)
     m.add("a", 0, 1.0, "b", False, [0], None, False)
     assert [(o[2], o[4], o[6]) for o in m.add("b", 0, 1.0, "c", False, [2], None, True)] == [
         (1.5, False, 0.25), (1.0, False, 0.5)]
@@ -153,8 +147,6 @@ def test_nstep_training_stores_every_transition_once(tmp_path, monkeypatch):
     assert count["n"] == 150 and summary["config"]["n_step"] == 3
 
 
-# ---- replay buffer ----
-
 def test_ring_buffer_samples_exactly_like_a_deque():
     old, new = deque(maxlen=5), ReplayBuffer(5, 2)
     for i in range(8):
@@ -166,8 +158,6 @@ def test_ring_buffer_samples_exactly_like_a_deque():
         got = new.sample(random.Random(seed), 3)["actions"].tolist()
         assert got == expected
 
-
-# ---- margin loss ----
 
 def q_batch(q_prop, best=2.0):
     q = torch.tensor([[q_prop, best, 1.0, -5.0]], requires_grad=True)
@@ -184,7 +174,7 @@ def test_fixed_target_loss_is_two_sided_and_pulls_up_from_below():
     for q_prop, expected in [(1.0, 0.0), (0.0, 1.0), (2.0, 1.0)]:
         q, a, safe, hit = q_batch(q_prop)
         assert margin_loss(q, a, safe, hit, 1.0, "fixed_target").item() == pytest.approx(expected)
-    q, a, safe, hit = q_batch(0.0)  # below the target: descent pushes Q(s, a_prop) up
+    q, a, safe, hit = q_batch(0.0)
     margin_loss(q, a, safe, hit, 1.0, "fixed_target").backward()
     assert q.grad[0, 0] < 0
 
@@ -218,8 +208,6 @@ def test_agent_adds_the_margin_loss_to_td():
         agent.remember(state, 1, 0.0, state, True, None, intervened=True)
 
 
-# ---- greedy unsafe-state metric ----
-
 class AlwaysUp(nn.Module):
     input_dim = 104
 
@@ -251,8 +239,6 @@ def test_distance_potential_uses_bfs_distance():
         potential(d, far, 4.0, "euclidean")
 
 
-# ---- convolutional Q-network and training goal-reached rate ----
-
 def test_conv_network_shapes_checkpoint_and_rollout(tmp_path):
     from dqn import ConvQNetwork, create_network, network_from_weights
     net = create_network(104, "conv")
@@ -263,7 +249,7 @@ def test_conv_network_shapes_checkpoint_and_rollout(tmp_path):
     assert net(x).shape == (4,) and net(torch.stack([x, x])).shape == (2, 4)
     planes = net.planes(x.unsqueeze(0))
     assert planes.shape == (1, 3, 12, 12)
-    assert planes[0, 0, 0].sum() == 12 and planes[0, 1, 1, 1] == 1 and planes[0, 2, 10, 10] == 1  # border, agent, goal
+    assert planes[0, 0, 0].sum() == 12 and planes[0, 1, 1, 1] == 1 and planes[0, 2, 10, 10] == 1
     rebuilt = network_from_weights(net.state_dict())
     assert isinstance(rebuilt, ConvQNetwork) and torch.allclose(rebuilt(x), net(x))
     row, _ = rollout(rebuilt, env, (0, 0))

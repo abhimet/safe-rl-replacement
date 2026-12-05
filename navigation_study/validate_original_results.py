@@ -1,4 +1,3 @@
-"""Independent deterministic audit. Cache singleton Q values and transition outcomes per state."""
 import sys, csv, json
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))

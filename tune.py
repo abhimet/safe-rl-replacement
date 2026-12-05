@@ -1,47 +1,4 @@
-"""Tune on development maps only: the train split (rooms, zigzag) and dev_inspected (clutter).
-
-Held-out maps (pillars, spiral, heldout_1..3) are never evaluated here: ``dev_evaluate``
-refuses any other split. Tuning seeds (0, 1) are disjoint from the final seeds (42-51).
-
-    python tune.py --jobs 6                     # round 1: every stage, in order (resumable)
-    python tune.py --round 2 --jobs 16 --write-protocol   # round 2 (Zaratan) -> proposed protocol
-    python tune.py --stage value_penalty        # one stage (needs the earlier stages' choices)
-    python tune.py --write-protocol             # rerun (reusing finished trials) and copy the
-                                                # choices into configs/final_protocol.json
-
-The selection rules are fixed here, before any result is seen:
-
-  nav            highest_q@cf at 50k steps. Starting from the current config, try one change at a
-                 time in this order: n_step 3, lr 3e-4, replay capacity 50k, epsilon_fraction 0.5.
-                 Keep a change only if mean familiar (train-split) success rises by >= 2 pp.
-  budget         the chosen config at 100k steps. If familiar success is below 50%, also try 150k
-                 and use it only if it adds >= 5 pp.
-  value_penalty  value_penalty@none, penalty in {0.25, 0.5, 1, 2, 5, 10}.
-  fabr_v2        fabr_v2@margin: margin_lambda in {0.1, 0.5, 1} at margin 1; then margin in
-                 {0.5, 2} at the best lambda; then stop-gradient on the best. 6 configs, the same
-                 number as value_penalty.
-  Method settings are chosen by the highest mean (success - collision) over all dev episodes
-  (train + dev_inspected, 226 per seed); ties keep the earlier config.
-
-Round 2 (``--round 2``, run on Zaratan) is one navigation-improvement round on top of round 1's
-choices (read from docs/tuning/round1/selected.json, so it does not depend on rerunning round 1):
-
-  nav_r2         highest_q@cf at round 1's settings and budget. Changes, one at a time and each on
-                 top of what was kept: the convolutional Q-network, then shaping with Phi = -d
-                 (instead of -4 d / d_max; both use BFS shortest-path distance). Keep a change only
-                 if dev success rises by >= 2 pp, where dev success is defined exactly as round 1's
-                 `dev_success`: the success rate over all 226 dev episodes of a seed (familiar +
-                 clutter pooled), averaged over the tuning seeds.
-  value_penalty, fabr_v2   the same grids and rules as round 1, at the round-2 navigation settings.
-                 If nav_r2 keeps nothing, the navigation settings equal round 1's and round 1's grids
-                 already ran at exactly those settings, so they are not re-run: round 1's values are
-                 carried over (``carry_round1_methods``).
-  Nothing is selected by comparing methods with each other.
-
-Outputs: results/tuning[_r2]/<stage>/<trial>/<method>_seed<k>/, selected.json and log.json there,
-and docs/tuning/TUNING.md (every config of every round, with its scores). Round 2's --write-protocol
-writes a proposal to configs/final_protocol.proposed.json; the frozen protocol is not touched.
-"""
+"""Tune on development maps only: the train split (rooms, zigzag) and dev_inspected (clutter)."""
 import argparse
 import json
 import statistics
@@ -56,7 +13,6 @@ from train import train
 DEV_SPLITS = ("train", "dev_inspected")
 TUNING_SEEDS = (0, 1)
 NAV_STEPS = 50000
-# The pre-tuning configuration (the v1 settings). Fixed here so that tuning is reproducible.
 NAV_BASE = dict(lr=1e-4, n_step=1, capacity=10000, epsilon_fraction=0.8, pool_size=100, pool_seed=7,
                 shaping_scale=4.0, window=100)
 NAV_MIN_GAIN = 0.02
@@ -66,9 +22,6 @@ NAV_CHANGES = (("n_step", {"n_step": 3}), ("lr", {"lr": 3e-4}), ("capacity", {"c
 PENALTIES = (0.25, 0.5, 1.0, 2.0, 5.0, 10.0)
 LAMBDAS, MARGINS = (0.1, 0.5, 1.0), (0.5, 2.0)
 STAGES = ("nav", "budget", "value_penalty", "fabr_v2")
-# Round 2: one change at a time from round 1's frozen choices.
-# Applied in this order, each on top of whatever was kept before (so Phi = -d is tested on the
-# architecture that won the conv decision).
 NAV_R2_CHANGES = (("conv", {"architecture": "conv"}), ("phi_distance", {"shaping": "distance"}))
 NAV_R2_MIN_GAIN = 0.02
 ROUND_STAGES = {1: STAGES, 2: ("nav_r2", "value_penalty", "fabr_v2")}
@@ -76,7 +29,7 @@ PROTOCOL = Path("configs/final_protocol.json")
 PROPOSED = Path("configs/final_protocol.proposed.json")
 ROOT = Path("results/tuning")
 ROOTS = {1: ROOT, 2: Path("results/tuning_r2")}
-ROUND1_RECORD = Path("docs/tuning/round1")  # committed copy of round 1's log.json and selected.json
+ROUND1_RECORD = Path("docs/tuning/round1")
 REPORT = Path("docs/tuning/TUNING.md")
 ROUND_NOTES = {
     1: "Round 1 (MacBook, M1, torch 2.15): navigation and budget for the spatial-feature network, "
@@ -92,7 +45,6 @@ ROUND_NOTES = {
 
 
 def dev_evaluate(model, output=None, splits=DEV_SPLITS):
-    # Shield-off evaluation restricted to development maps.
     if not splits or any(s not in DEV_SPLITS for s in splits):
         raise ValueError(f"tuning may only evaluate the {DEV_SPLITS} splits, got {splits}")
     result = evaluate(model, V2_PATH, output=output, splits=splits, verbose=False)
@@ -118,7 +70,6 @@ def run_trial(directory, method, seed, kwargs):
 
 
 def scores(results):
-    # Mean over seeds of the selection scores.
     def mean(f):
         return statistics.mean(f(r) for r in results)
     return {"familiar_success": mean(lambda r: r["split=train"]["success_rate"]),
@@ -143,7 +94,6 @@ class Tuner:
         self.log = json.loads(self.log_path.read_text()) if self.log_path.exists() else []
 
     def trials(self, stage, entries):
-        # Run [(trial name, method, kwargs)] on every tuning seed, in parallel. Returns scores.
         tasks = [(self.root / stage / name, method, seed, kwargs)
                  for name, method, kwargs in entries for seed in TUNING_SEEDS]
         if self.jobs > 1 and len(tasks) > 1:
@@ -177,7 +127,7 @@ class Tuner:
         self.selected_path.write_text(json.dumps(self.selected, indent=2))
         self.log_path.write_text(json.dumps(self.log, indent=2))
         rounds = {self.round: (self.log, self.selected)}
-        other = self.round1 if self.round == 2 else ROOTS[2]  # keep the other round in the report
+        other = self.round1 if self.round == 2 else ROOTS[2]
         if (other / "log.json").exists() and (other / "selected.json").exists():
             rounds[3 - self.round] = (json.loads((other / "log.json").read_text()),
                                       json.loads((other / "selected.json").read_text()))
@@ -188,7 +138,6 @@ class Tuner:
         if missing:
             raise RuntimeError(f"run the earlier tuning stages first (missing {missing})")
 
-    # ---- stages ----
 
     def nav(self):
         current = {**NAV_BASE, "steps": NAV_STEPS, "feedback_mode": "cf"}
@@ -206,11 +155,6 @@ class Tuner:
         return train_settings
 
     def nav_r2(self):
-        # One navigation-improvement round on top of round 1's choices.
-        #
-        # The baseline and the first change are independent, so they run together; every later
-        # change is applied on top of whatever was kept. The decisions are the same as running
-        # them one after another.
         first = json.loads((self.round1 / "selected.json").read_text())
         current = {**first["train"], "steps": first["steps"], "feedback_mode": "cf"}
         best_name = "round1"
@@ -281,7 +225,7 @@ class Tuner:
         tried = []
         first = [entry(lam, 1.0, False) for lam in LAMBDAS]
         tried += list(zip(first, self.trials("fabr_v2", first)))
-        lam = max(tried, key=lambda t: t[1]["dev_score"])[0][2]["margin_lambda"]  # first max wins
+        lam = max(tried, key=lambda t: t[1]["dev_score"])[0][2]["margin_lambda"]
         second = [entry(lam, m, False) for m in MARGINS]
         tried += list(zip(second, self.trials("fabr_v2", second)))
         best = max(tried, key=lambda t: t[1]["dev_score"])
@@ -339,10 +283,6 @@ def write_report(rounds, path=REPORT):
 
 
 def write_protocol(selected, path=PROTOCOL, source=None, version=None):
-    # Copy the tuned values into a protocol file, which stays a draft until approved and frozen.
-    #
-    # ``source`` (default: ``path``) is the protocol to start from, e.g. the frozen round-1 protocol
-    # when writing a round-2 proposal to a new file.
     for key in ("train", "steps", "value_penalty", "fabr_v2"):
         if key not in selected:
             raise RuntimeError(f"tuning is incomplete (missing {key!r})")
@@ -358,7 +298,7 @@ def write_protocol(selected, path=PROTOCOL, source=None, version=None):
     protocol["note"] = ("DRAFT with tuned values from tune.py (see docs/tuning/TUNING.md); "
                         "set frozen=true once approved. Final runs read ONLY from this file.")
     Path(path).write_text(json.dumps(protocol, indent=2) + "\n")
-    load_protocol(path)  # still valid
+    load_protocol(path)
     print(f"Wrote tuned values to {path} (still a draft)")
 
 
@@ -392,4 +332,4 @@ if __name__ == "__main__":
                    help = "round 1: copy the choices into configs/final_protocol.json (stays a draft); "
                         "round 2: write configs/final_protocol.proposed.json")
     args = p.parse_args()
-    main(args.stage, args.jobs, args.write, args.round)  # finished trials are reused: reruns are cheap
+    main(args.stage, args.jobs, args.write, args.round)

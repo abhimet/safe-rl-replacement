@@ -1,41 +1,4 @@
-"""Train one method with Double DQN on the 10x10 training maps.
-
-Every method uses the same configuration; only the shield's replacement rule
-(replacement.py) differs:
-
-* Training maps: the designed ``rooms`` and ``zigzag`` layouts plus a seeded
-  pool of random-obstacle maps (``environment.generate_training_pool``) that
-  cannot resemble any evaluation map. A random map is drawn each episode, and
-  starts cycle through every reachable cell of that map.
-* Observation: agent position, goal position and the 10x10 wall grid (104 inputs).
-* Network: SpatialQNetwork (default) or ConvQNetwork (--architecture conv), Double DQN,
-  one gradient update per environment step.
-* Shielded methods bootstrap only through safe actions (the target's next
-  action is chosen among the actions the shield allows).
-* --feedback-mode decides what a shielded agent stores about a blocked proposal
-  (replacement.FEEDBACK_MODES):
-    none    only the executed transition (s, a_exec, r, s').
-    cf      also (s, a_prop, -10, terminal): exactly what would have happened in
-            this deterministic grid. An ORACLE: it uses the outcome of an action
-            that was never executed (Alshiekh et al. 2018, post-posed option 1).
-    credit  (s, a_prop, r, s') INSTEAD of the executed transition, where r and s'
-            come from executing the replacement (Alshiekh et al. option 2).
-    margin  the executed transition plus (s, a_prop) for the FABR v2 margin loss.
-  Default: cf (the historical default) for the original methods, margin for
-  fabr_v2*, and none for unshielded (which never intervenes). The old
-  --no-collision-feedback flag and collision_feedback= argument still work as
-  aliases for none / cf.
-* --n-step n uses n-step returns (default 1). The counterfactual stays 1-step.
-* Potential-based reward shaping F = gamma * Phi(s') - Phi(s), Phi(terminal) = 0, where d is
-  the BFS shortest-path distance to the goal around walls (GridWorld.distances_to_goal):
-  Phi(s) = -scale * d(s) / d_max by default, or Phi(s) = -d(s) with --shaping distance.
-  It preserves the optimal policy and is used for training only.
-
-Usage:
-    python train.py --method fabr --steps 50000 --seed 42 --output results/runs/fabr_seed42
-    python train.py --method fabr_v2 --n-step 3 --output results/one     # margin feedback
-    python train.py --method highest_q --feedback-mode credit --output results/one
-"""
+"""Train one method with Double DQN on the 10x10 training maps."""
 import argparse
 import csv
 import json
@@ -60,10 +23,6 @@ SHAPING = ("normalized", "distance")
 
 
 def potential(distances, position, scale, shaping="normalized"):
-    # Phi(s) from the BFS shortest-path distance d(s) to the goal (around walls).
-    #
-    # normalized: Phi = -scale * d(s) / d_max, in [-scale, 0] (the default; v1 and round 1)
-    # distance:   Phi = -d(s)
     d = distances[tuple(position)]
     if shaping == "normalized":
         return -float(scale) * d / max(distances.values())
@@ -78,15 +37,12 @@ def shaping_bonus(distances, position, next_position, done, gamma, scale, shapin
 
 
 def resolve_feedback_mode(method, feedback_mode=None, collision_feedback=None):
-    # The feedback mode for a method, accepting the legacy collision_feedback flag.
-    #
-    # The legacy flag predates the margin mode: unshielded and fabr_v2* ignore it.
     if feedback_mode is not None and feedback_mode not in FEEDBACK_MODES:
         raise ValueError(f"feedback_mode must be one of {FEEDBACK_MODES}")
     if method == "unshielded":
         if feedback_mode == "margin":
             raise ValueError("margin feedback needs a fabr_v2 method")
-        return "none"  # no shield, no interventions: every mode is the same
+        return "none"
     if method in MARGIN_METHODS:
         if feedback_mode not in (None, "margin"):
             raise ValueError(f"{method} needs feedback_mode='margin'")
@@ -101,12 +57,6 @@ def resolve_feedback_mode(method, feedback_mode=None, collision_feedback=None):
 
 
 class NStep:
-    # Turns 1-step transitions into n-step ones within an episode.
-    #
-    # ``add`` returns the transitions ready for replay as tuples
-    # (state, action, n-step reward, next_state, done, next_safe, discount, extras),
-    # where discount = gamma ** k for the k rewards summed. With n = 1 every
-    # transition is returned immediately and unchanged (discount = gamma).
 
     def __init__(self, n, gamma):
         if n < 1:
@@ -118,7 +68,7 @@ class NStep:
         ready = []
         if len(self.pending) == self.n:
             ready.append(self._pop(next_state, done, next_safe))
-        if episode_end:  # terminal, time limit or end of the step budget: flush
+        if episode_end:
             while self.pending:
                 ready.append(self._pop(next_state, done, next_safe))
         return ready
@@ -200,13 +150,11 @@ def train(method="fabr", steps=50000, seed=42, output="results/run", pool_size=1
             position = env.position
             next_obs, reward, terminated, truncated, info = env.step(executed)
             total += 1
-            # Truncation (time limit) is not a terminal MDP state: keep bootstrapping.
             train_reward = reward + shaping_bonus(distances[index], position, env.position,
                                                   terminated, agent.gamma, shaping_scale, shaping)
             if method == "value_penalty" and intervened:
                 train_reward -= penalty
             next_safe = env.safe_actions() if shielded and not terminated else None
-            # credit: the blocked proposal is credited with the replacement's outcome.
             stored_action = proposed if mode == "credit" else executed
             episode_end = terminated or truncated or total >= steps
             for item in nstep.add(obs, stored_action, train_reward, next_obs, terminated, next_safe,
@@ -215,7 +163,6 @@ def train(method="fabr", steps=50000, seed=42, output="results/run", pool_size=1
                 agent.remember(s0, a0, r0, s1, done, safe1, discount=discount, proposed=prop0,
                                intervened=inter0 and mode == "margin", safe_actions=safe0)
             if intervened and mode == "cf":
-                # Known outcome of the blocked proposal in this deterministic grid (ORACLE).
                 cf_reward = COLLISION_REWARD + shaping_bonus(
                     distances[index], position, position, True, agent.gamma, shaping_scale, shaping)
                 agent.remember(obs, proposed, cf_reward, obs, True, None)
@@ -248,8 +195,6 @@ def train(method="fabr", steps=50000, seed=42, output="results/run", pool_size=1
     torch.save(agent.online.state_dict(), out / f"{prefix}.pt")
 
     completed = [r for r in rows if not r["budget_cut"]]
-    # Goal-reached rate near the end of training (episodes ending in the last 10% of steps):
-    # the epsilon-greedy policy with the shield on (if shielded), close to its final form.
     final = [r for r in completed if r["env_steps"] > 0.9 * steps]
     training = summarize(completed) if completed else None
     if training is not None:

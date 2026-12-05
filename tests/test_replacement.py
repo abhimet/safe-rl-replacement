@@ -1,4 +1,3 @@
-"""Shield replacement strategies (replacement.py) on the real layouts."""
 from collections import Counter
 import random
 
@@ -85,11 +84,11 @@ def test_boltzmann_limits():
     rng = random.Random(0)
     q = [0.0, 3.0, 1.0, -2.0]
     uniform = Counter(boltzmann_choice([1, 2, 3], q, 0.0, rng) for _ in range(900))
-    assert min(uniform.values()) > 250  # beta = 0 is uniform random
+    assert min(uniform.values()) > 250
     greedy = Counter(boltzmann_choice([1, 2, 3], q, 50.0, rng) for _ in range(200))
-    assert greedy == {1: 200}  # large beta is argmax
+    assert greedy == {1: 200}
     tied = Counter(boltzmann_choice([1, 2], [0, 5, 5, 0], 50.0, rng) for _ in range(400))
-    assert set(tied) == {1, 2}  # equal Q-values stay uniform
+    assert set(tied) == {1, 2}
 
 
 def test_fabr_beta_schedule():
@@ -104,8 +103,8 @@ def test_fabr_beta_schedule():
 
 def test_fabr_beta_follows_greedy_feedback_and_fixed_does_not():
     fabr, fixed = replacer("fabr", window=10), replacer("fabr_fixed", window=10, fixed_beta=1.5)
-    assert fabr.beta == 0.0  # no history yet: treat the policy as unsafe and explore
-    unsafe_greedy_q = [9, 0, 0, 0]  # argmax 0 is unsafe below
+    assert fabr.beta == 0.0
+    unsafe_greedy_q = [9, 0, 0, 0]
     for _ in range(10):
         fabr.choose(1, [1, 2], unsafe_greedy_q)
         fixed.choose(1, [1, 2], unsafe_greedy_q)

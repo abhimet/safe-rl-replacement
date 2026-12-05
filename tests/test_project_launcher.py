@@ -1,4 +1,3 @@
-"""Test public commands without starting servers or training models."""
 import project
 import pytest
 
