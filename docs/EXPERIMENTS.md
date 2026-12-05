@@ -24,7 +24,7 @@ The exact proposed mixture is implemented as `adaptive_mix` in `replacement.py`:
 | FABR (Boltzmann refinement) | 2.40% / 74.59% | 7.57% / 0.00% |
 | Fixed-temperature Boltzmann | 1.18% / 69.46% | 8.51% / 0.00% |
 
-Source: `docs/results/no_cf/aggregate.csv`, `docs/results/cf/aggregate.csv`, and their corresponding `experiment_config.json` files. These are historical reported aggregates, not newly retrained or independently reproduced in this documentation revision. The exact mixture did not establish superiority: without feedback, its collision rate exceeds Highest-Q's, while its success rate is slightly higher; with oracle counterfactual feedback, all shielded methods have zero observed collisions and the mixture does not lead in success. No significance claim is made from these means alone. In the subsequent frozen 100,000-step core experiment, `adaptive_mix` is available in the optional full tier, not among the 11 core configurations actually reported. Random-safe without feedback is evaluated in the historical study and navigation extension; random-safe with credit is in the frozen core. Do not imply that all seven historical methods were rerun in every subsequent study.
+Source: `docs/results/no_cf/aggregate.csv`, `docs/results/cf/aggregate.csv`, and their corresponding `experiment_config.json` files. The exact mixture did not establish superiority: without feedback, its collision rate exceeds Highest-Q's, while its success rate is slightly higher; with oracle counterfactual feedback, all shielded methods have zero observed collisions and the mixture does not lead in success. No significance claim is made from these means alone. In the subsequent frozen 100,000-step core experiment, `adaptive_mix` is available in the optional full tier, not among the 11 core configurations actually reported. Random-safe without feedback is evaluated in the historical study and navigation extension; random-safe with credit is in the frozen core.
 
 ### Planned metrics in the frozen core study
 
@@ -47,11 +47,11 @@ The proposal requires training success, unsafe-proposal and intervention rates, 
 ### Why the later improvements remain within scope
 
 1. The historical mixture and FABR test the proposed replacement hypothesis. The frozen study then investigates why the hypothesis did not consistently succeed by comparing what the learner is told about a blocked proposal. Margin feedback is an additional learning mechanism, not an adaptive replacement rule. The original `fabr_v2@margin` uses Highest-Q replacement; the navigation extension separates fixed and adaptive replacement with and without the same margin feedback.
-2. The navigation extension addresses high timeouts without replacing the original from-scratch online Double DQN evidence. Common supervised initialization, sampled one-step simulator transitions, and inference changes are disclosed as a different exploratory protocol. Within-study comparisons use matched settings except for their stated experimental factors. Do not interpret results across protocols as causal before/after improvements.
-3. SAPA is a secondary efficiency pilot using Highest-Q replacement in both newly trained arms. It adds a safe-only teacher preference loss to margin feedback, not a new replacement strategy. Its matched experiment improves SPL and greedy success, but stochastic success falls slightly and collision rate increases under symmetry-stochastic inference. It does not validate the original adaptive-replacement hypothesis or establish overall safety superiority. See [pilot](PREFERENCE_PILOT.md).
+2. The navigation extension addresses high timeouts without replacing the original from-scratch online Double DQN evidence. Common supervised initialization, sampled one-step simulator transitions, and inference changes are disclosed as a different exploratory protocol. Within-study comparisons use matched settings except for their stated experimental factors; results from different protocols are not before/after comparisons.
+3. SAPA is a secondary efficiency pilot using Highest-Q replacement in both newly trained arms. It adds a safe-only teacher preference loss to margin feedback, not a new replacement strategy. Its matched experiment improves SPL and greedy success, but stochastic success falls slightly and collision rate increases under symmetry-stochastic inference. See [pilot](PREFERENCE_PILOT.md).
 4. ADVICE is a published-method adaptation, not an exact reproduction; the safety information and original algorithm differ. Shield-off evaluation removes the runtime shield, mask, planner and teacher. Inference transformations are separately reported.
 
-The final conclusion answers the original question even though the adaptive replacement hypothesis is not consistently supported: in the studied setting, blocked-action corrective learning has a much stronger demonstrated effect on independent safety than changing replacement selection alone. Navigation efficiency is secondary and should not displace this conclusion.
+The final conclusion answers the original question even though the adaptive replacement hypothesis is not consistently supported: in the studied setting, blocked-action corrective learning has a much stronger demonstrated effect on independent safety than changing replacement selection alone.
 
 ## FABR: replacement and feedback for shielded RL
 
@@ -80,8 +80,8 @@ FABR v2 substantially reduces shield-off collisions without an oracle:
 - It does **not** beat its own fixed-target ablation.
 - Absolute success stays low (≤ 14% on unseen maps); most failures are timeout loops.
 
-See [docs/METHODS.md](METHODOLOGY.md#original-methods) for definitions and
-[docs/RELATED_WORK.md](METHODOLOGY.md#related-work) for how this relates to shielding, DQfD and ADVICE.
+See [Methods](METHODOLOGY.md#original-methods) for definitions and
+[Related work](METHODOLOGY.md#related-work) for how this relates to shielding, DQfD and ADVICE.
 
 ### Reproducing the original study
 
@@ -185,8 +185,8 @@ methods + unshielded (21 configs).
 **Evaluation:** shield off, greedy, from every reachable start of 8 frozen maps (581 episodes).
 **Tuning:** navigation settings, value_penalty's penalty and fabr_v2's m / λ / stop-grad are
 tuned on development maps only: familiar (rooms, zigzag) and clutter, using seeds 0–1. They are
-then frozen ([docs/TUNING.md](EXPERIMENTS.md#tuning-history)). Held-out maps are never evaluated while tuning.
-See [docs/EVALUATION_PROTOCOL.md](EXPERIMENTS.md#evaluation-protocol).
+then frozen ([tuning log](#tuning-history)). Held-out maps are never evaluated while tuning.
+See the [evaluation protocol](#evaluation-protocol).
 
 ### Results (v2, frozen protocol)
 
@@ -262,7 +262,7 @@ Bold = the 95% CI excludes 0. All comparisons, groups and metrics are in
 6. **Navigation remains the bottleneck.** Shielded agents reach the goal in about 50% of
    training episodes, but their greedy shield-off policies loop: ≥ 80% of unseen episodes time
    out for every config without heavy collisions. Neither a convolutional network nor Φ = −d
-   shaping helped on dev maps ([TUNING.md](EXPERIMENTS.md#tuning-history), round 2).
+   shaping helped on dev maps ([tuning log](#tuning-history), round 2).
 
 | | |
 |---|---|
@@ -322,7 +322,7 @@ dqn.py                Double DQN, spatial / conv Q-networks, replay buffer, marg
 train.py              training loop (feedback modes, n-step returns, reward shaping)
 evaluate.py           shield-off evaluation on the frozen scenario set
 run_experiments.py    protocol runner: train + evaluate + aggregate + paired comparisons
-tune.py               dev-map tuning with fixed selection rules → docs/TUNING.md
+tune.py               dev-map tuning with fixed selection rules → docs/tuning/
 plots.py, demo.py     figures and the shield ON/OFF animation
 make_eval_scenarios.py, evaluation_scenarios*.json, configs/holdout_suite/   frozen evaluation set
 tests/                unit and end-to-end tests
@@ -422,13 +422,13 @@ A generated map is rejected if its walls overlap any dev or held-out evaluation 
 ## Published comparisons and attribution
 
 ### Study A
-Original literature context is in [RELATED_WORK](METHODOLOGY.md#related-work). Alshiekh et al., *Safe Reinforcement Learning via Shielding*, AAAI 2018, is the source for preemptive/post-posed shielding and blocked-action feedback concepts. See https://arxiv.org/abs/1708.08611. Double DQN: van Hasselt, Guez and Silver, *Deep Reinforcement Learning with Double Q-learning*, AAAI 2016, https://arxiv.org/abs/1509.06461. Large-margin learning has precedent in Hester et al., *Deep Q-learning from Demonstrations*, AAAI 2018, https://arxiv.org/abs/1704.03732. We do not claim to invent these primitives.
+Literature context is in [related work](METHODOLOGY.md#related-work). Alshiekh et al., *Safe Reinforcement Learning via Shielding*, AAAI 2018, is the source for preemptive/post-posed shielding and blocked-action feedback concepts. See https://arxiv.org/abs/1708.08611. Double DQN: van Hasselt, Guez and Silver, *Deep Reinforcement Learning with Double Q-learning*, AAAI 2016, https://arxiv.org/abs/1509.06461. Large-margin learning has precedent in Hester et al., *Deep Q-learning from Demonstrations*, AAAI 2018, https://arxiv.org/abs/1704.03732.
 
 ### Study B: matched adaptations, not full reproductions
 
 **Preemptive masking:** Krasowski et al., *Provably Safe Reinforcement Learning: Conceptual Analysis, Survey, and Benchmarking*, TMLR 2023, https://arxiv.org/abs/2205.06750. We implement the discrete preemptive action-masking mechanism in `navigation_study/masking_baseline.py` using the same Double DQN network, common initialization, sampled training states and 20k transitions. Exploration and greedy selection are restricted to exact safe actions during training; shield-safe bootstrapping is used. The mask is removed during evaluation to investigate learned shield dependence. This does not reproduce the original paper's full benchmark.
 
-**ADVICE:** Daniel Bethell, Simos Gerasimou, Radu Calinescu and Calum Imrie, *Safe Reinforcement Learning in Black-Box Environments via Adaptive Shielding*, ECAI 2025, https://arxiv.org/abs/2405.18180 . Authors' implementation: https://github.com/team-daniel/ADVICE ; paper: https://eprints.whiterose.ac.uk/id/eprint/230836/ . Our PyTorch discrete adaptation (`navigation_study/advice_baseline.py`) follows the mechanism of the authors' `src/encoder_shield_adpt_shield.py` as supplied by the team. It is not a redistribution of the entire authors' repository. No upstream repository is included here. The supplied ADVICE checkout contained no LICENSE or COPYING file; permission to redistribute upstream source was not established. The adaptation implements the published mechanism in a different framework and attributes it explicitly; the team should review attribution and any license obligations before public distribution.
+**ADVICE:** Daniel Bethell, Simos Gerasimou, Radu Calinescu and Calum Imrie, *Safe Reinforcement Learning in Black-Box Environments via Adaptive Shielding*, ECAI 2025, https://arxiv.org/abs/2405.18180 . Authors' implementation: https://github.com/team-daniel/ADVICE ; paper: https://eprints.whiterose.ac.uk/id/eprint/230836/ . Our PyTorch discrete adaptation (`navigation_study/advice_baseline.py`) follows the mechanism of the authors' `src/encoder_shield_adpt_shield.py`. No upstream code is included here; the upstream repository has no LICENSE file.
 
 | Mechanism | Original ADVICE | Adaptation |
 |---|---|---|
@@ -443,10 +443,10 @@ Original literature context is in [RELATED_WORK](METHODOLOGY.md#related-work). A
 | Adaptation | Recent episode violations | 100-transition blocks; recent 10 blocks and last two blocks |
 | Environment | Continuous black-box safety environment | Shared deterministic GridWorld |
 
-The ADVICE adaptation uses observed executed-transition outcomes as its classifier labels, not the exact shield. Nevertheless common supervised initialization and shaping use simulator map information, so the overall experimental setup is not black-box in the original ADVICE sense. Exact-rule FABR gets a more informative shield, and ADVICE receives standard bootstrapping. These are important information and algorithm differences, not a strict single-variable ablation. Masking and ADVICE share the extension evaluation maps, seeds, temperature and inference transform. Saved ADVICE artifacts include Q weights and training metadata, not encoder/neighbors; only shield-off evaluation is reproducible from saved models. No claim that the original ADVICE algorithm is inferior in its intended setting.
+The ADVICE adaptation uses observed executed-transition outcomes as its classifier labels, not the exact shield. Nevertheless common supervised initialization and shaping use simulator map information, so the overall experimental setup is not black-box in the original ADVICE sense. Exact-rule FABR gets a more informative shield, and ADVICE receives standard bootstrapping. These are important information and algorithm differences, not a strict single-variable ablation. Masking and ADVICE share the extension evaluation maps, seeds, temperature and inference transform. Saved ADVICE artifacts include Q weights and training metadata, not encoder/neighbors; only shield-off evaluation is reproducible from saved models.
 
 ### Interpretation
-On the 12 new maps, adaptive FABR+margin reaches 83.56% goals (0.38% collision), the masking adaptation 21.96% (78.04%), and ADVICE adaptation 67.98% (0%). The ADVICE success contrast is +15.58 pp with a three-seed 95% interval [-1.40,32.57]. The observed safety tradeoff favors ADVICE. The result is an exploratory comparison under our task/protocol, not a state-of-the-art leaderboard. The strongest controlled research evidence remains the comparison between feedback and no feedback under identical replacement rules. All reported numerical comparisons must identify Study A or Study B.
+On the 12 new maps, adaptive FABR+margin reaches 83.56% goals (0.38% collision), the masking adaptation 21.96% (78.04%), and ADVICE adaptation 67.98% (0%). The ADVICE success contrast is +15.58 pp with a three-seed 95% interval [-1.40,32.57]. The observed safety tradeoff favors ADVICE. This is an exploratory comparison under our task and protocol. The strongest controlled evidence remains the comparison between feedback and no feedback under identical replacement rules.
 
 ---
 
@@ -523,7 +523,7 @@ Round 2 (Zaratan, torch 2.14.1+cpu): one navigation-improvement round on top of 
 
 ## Reproducibility and verification
 
-Verification on 2026-11-28, Linux CPU, Python 3.13, PyTorch 2.10.0+cpu. The uploaded archive was checked against the earlier frozen source snapshot. The modified credit-feedback logic and planner-assisted evaluation in the upload were restored to the frozen `train.py` and `evaluate.py` (byte-for-byte match to the original source ZIP); original checkpoint/result files were retained. No training or policy optimization was performed during this consolidation.
+Verification on 2026-11-28, Linux CPU, Python 3.13, PyTorch 2.10.0+cpu. No training was performed.
 
 | Check | Result |
 |---|---|
@@ -531,11 +531,9 @@ Verification on 2026-11-28, Linux CPU, Python 3.13, PyTorch 2.10.0+cpu. The uplo
 | `python project.py verify-core-fast` | Independent deterministic audit: all 63,910 original per-episode rows exactly reproduced; summaries and aggregate confidence intervals within 1e-9. The audit caches each singleton Q prediction and simulator transition per state; original per-step verifier is also retained. |
 | `python project.py check` | 462 live shield-off trajectories, 14 maps × 3 seeds × 11 methods; artifact hashes, coverage and episode accounting pass. |
 | `python project.py verify-extension` | All 3,276 saved final benchmark rows reproduced, totaling 789,684 episode evaluations across inference modes and methods. |
-| Internal and comparison HTTP endpoints | Returned valid metadata and live trajectories, including internal shield-on and shield-off. |
-| Browser JavaScript syntax | Both scripts passed Node syntax checks. |
-| Browser rendering | Both pages rendered in Chromium with real simulator-generated offline responses (four and five panels respectively); navigation controls worked. Direct browser-to-localhost was blocked by this environment's network policy, so end-to-end live browser rendering must be checked on the local machine. HTTP endpoints were tested separately. |
+| Demo HTTP endpoints | Returned valid metadata and live trajectories, including internal shield-on and shield-off. |
 
-At the time of these historical experiments, Gymnasium was optional and absent in the verification environment, so the original GridWorld fallback was used. The current archive requires Gymnasium in the core environment. Its official checker and reference-dynamics parity test are available via `python project.py check-gym`; the checker has not been executed here because package installation was unavailable. No clean environment installation, full retraining, or cross-platform equality is claimed. The saved ADVICE artifact omits the learned classifier; comparison is shield-off only. See the project README for entry points.
+These checks used the GridWorld implementation from before the Gymnasium migration (see [below](#gymnasium-interface)). The saved ADVICE artifact omits the learned classifier, so its comparison is shield-off only.
 
 The frozen protocol retains its historical reference to `docs/TUNING.md` to preserve its recorded digest. The historical tuning log is included above; a new tuning run writes `docs/tuning/TUNING.md`.
 
@@ -563,11 +561,11 @@ All cells below show success / collision / timeout (%) with shield OFF.
 | published_mask | 11.16 / 88.84 / 0.00 | 20.53 / 79.43 / 0.04 | 21.30 / 78.70 / 0.00 | 19.22 / 80.68 / 0.10 |
 | recreated_warmstart | 12.23 / 87.60 / 0.17 | 26.36 / 72.89 / 0.74 | 26.21 / 73.79 / 0.00 | 26.61 / 71.35 / 2.03 |
 
-**Interpretation.** The matched fixed and adaptive replacement comparisons again support blocked-action feedback. Adaptive replacement is not superior to fixed replacement. The recreated supervised-only models perform substantially worse than the margin models; the exact historical warmstart contribution is not isolated, since the original initialization files are unavailable. The same saved margin checkpoints also benefit from goal-conditioned symmetry inference; do not attribute that improvement to the training algorithm. Denser layouts reduce navigation success, and timeouts remain substantial. Unshielded DQN and the ADVICE adaptation have zero observed collisions on this suite, so do not claim margin is the safest policy or superior to published work. The new test reduces the risk of literal map memorization but does not establish out-of-distribution guarantees. Full-map observations, deterministic transitions and simulator-derived training supervision remain limitations.
+**Interpretation.** The matched fixed and adaptive replacement comparisons again support blocked-action feedback. Adaptive replacement is not superior to fixed replacement. The recreated supervised-only models perform substantially worse than the margin models; the exact historical warmstart contribution is not isolated, since the original initialization files are unavailable. The same saved margin checkpoints also benefit from goal-conditioned symmetry inference; do not attribute that improvement to the training algorithm. Denser layouts reduce navigation success, and timeouts remain substantial. Unshielded DQN and the ADVICE adaptation have zero observed collisions on this suite, so margin is not the safest policy here. The new test reduces the risk of literal map memorization but does not establish out-of-distribution guarantees. Full-map observations, deterministic transitions and simulator-derived training supervision remain limitations.
 
 **Reproduction.** `python project.py verify-generalization` reads the six-map manifest, regenerates the same maps, and recomputes all 432 saved rows using the shipped checkpoints, without training. An exact mismatch produces a nonzero exit status and prints the differing rows; `--output PATH` can save recomputed rows separately. Results: `navigation_study/generalization_results.csv`; map manifest: `navigation_study/generalization_maps.json`. The three recreated initialization checkpoints are in `navigation_study/warmstart_audit/`; to recreate one independently, call the existing `warmstart(seed, output, epochs=60)` function. Floating-point differences across platforms may alter stochastic outcomes.
 
-**Live demonstration.** `python project.py demo` opens on a held-out map. The New unseen map button generates a seeded geometry using the frozen models and excludes known geometries (including the six audit maps and their symmetries); it does not train, select a map based on outcomes, or run a planner to choose actions. Each map can be replayed by selecting its seed-labeled entry and starting position. The recorded benchmark is separate from the live trial; newly generated maps correctly show “Live only” in the selected-map benchmark column. Advanced settings retain all nine policies and original inference controls. The published comparison retains all eleven policies and supports fresh maps, shield off only. A single live trajectory is illustrative, not a statistical experiment.
+**Live demonstration.** `python project.py demo` opens on a held-out map. The New unseen map button generates a seeded geometry using the frozen models and excludes known geometries (including the six audit maps and their symmetries); it does not train, select a map based on outcomes, or run a planner to choose actions. Each map can be replayed by selecting its seed-labeled entry and starting position. Newly generated maps show “Live only” in the benchmark column. Advanced settings retain all nine policies and original inference controls. The published comparison retains all eleven policies and supports fresh maps, shield off only. A single live trajectory is illustrative, not a statistical experiment.
 
 ## State-level decision audit
 
@@ -583,19 +581,14 @@ A direct test of the central learning hypothesis, independent of episode success
 | ADVICE adaptation | 0.000% | 0.000% | 0.000% (rounded) |
 | Recreated warmstart | 21.108% | 19.962% | 21.824% |
 
-This provides evidence that the margin mechanism changes unsafe action preferences even without symmetry inference, not simply that the agent times out rather than crashes. It does not establish superiority over unshielded or ADVICE. Run `python project.py audit-decisions`; optional `--output PATH` writes the full 432-row state summary. The archived results are `navigation_study/decision_audit_results.csv`.
+This provides evidence that the margin mechanism changes unsafe action preferences even without symmetry inference, not simply that the agent times out rather than crashes. Run `python project.py audit-decisions`; optional `--output PATH` writes the full 432-row state summary. The archived results are `navigation_study/decision_audit_results.csv`.
 
-## Current archive review (2026-11-29)
+## Replay differences (2026-11-29)
 
-Linux CPU, PyTorch 2.10.0+cpu, NumPy 2.3.5, scikit-learn 1.8.0, Gymnasium absent (fallback environment). Original deterministic evaluation: all 63,910 episode rows exactly reproduced. Extension quick check: 462 trajectories and artifact/coverage checks passed. Six-map stochastic audit: 429/432 rows exact, three differed (success/timeout or collision counts by one or two in affected rows). The discrepancy is consistent with numerical sensitivity but the precise cause is unestablished. Archived counts remain unchanged; `navigation_study/generalization_recomputed_cpu.csv` contains the separately recomputed counts. The exact verifier intentionally fails if rows differ. The central conclusions and headline gated Highest-Q/FABR margin figures remain unchanged. No existing checkpoints were retrained or replaced.
+Original deterministic evaluation: all 63,910 episode rows reproduced exactly. Six-map stochastic audit: 429/432 rows exact; three differ by one or two episodes in success/timeout or collision counts. Full navigation replay: 3,266/3,276 rows exact; ten stochastic rows differ by at most 3 percentage points, none in the headline gated mode. The cause is most likely floating-point sensitivity in stochastic rollouts but has not been confirmed. Archived counts are unchanged; the recomputed values are in `navigation_study/generalization_recomputed_cpu.csv` and `navigation_study/extension_replay_differences_cpu.csv`. The exact verifiers exit nonzero when rows differ; `python project.py verify-extension --difference-output PATH` exports the differences.
 
-Additional current checks: all 229 existing pytest tests passed (127.43 s). Full navigation replay recomputed all 3,276 rows, with 3,266 exact and ten stochastic rows differing. Maximum absolute difference within an affected row was 3 percentage points; none of the ten rows uses the headline gated mode. The complete mismatch list is `navigation_study/extension_replay_differences_cpu.csv`. Exact replay returns nonzero and can export a difference CSV with `python project.py verify-extension --difference-output PATH`. Both demo HTTP servers passed metadata, seeded fresh-map generation and trajectory tests (nine internal policies with shield on/off and eleven comparison policies shield off); both browser scripts passed Node syntax validation. Browser rendering itself and a clean dependency installation were not tested in this review. The state-level audit was run twice and its CSV was byte-identical. All original model, result and protocol files were compared to the supplied ZIP and preserved byte-for-byte, except the artifact manifest was extended to cover new evidence.
+<a id="gymnasium-interface"></a>
 
-### Final demonstration clarity check
+## Gymnasium interface
 
-The live viewer marks revisits and attempted collisions, displays the actual executed configuration, and reports the shortest path length as a post-run reference only. A failed move leaves the agent in its last valid cell, so the collision marker identifies the attempted direction. The mask-trained DQN label explicitly states that its mask is removed. Both fresh-map simulation paths were exercised on seed 298667888, start (4,9), with all internal policies in both shield modes and all eleven comparison policies shield off. Both generated JavaScript scripts passed Node syntax validation. The quick check passed all 462 live shield-off trajectories, artifact hashes and CSV coverage. No visual browser test or full retraining was performed in this final presentation pass.
-
-
-## Required Gymnasium interface and latest refinement verification
-
-The current environment directly subclasses `gymnasium.Env`; the optional fallback was removed. `Discrete(4)` and the float32 `Box` are mandatory. `reset()` calls `super().reset(seed=seed)` and uses Gymnasium's seeded NumPy generator. Invalid actions are rejected before advancing the environment. Rewards, layouts, episode limits and transition rules are unchanged in source. The browser demo is independent of Gymnasium rendering. The official checker is invoked with `skip_render_check=True` because there is no Gymnasium rendering mode. A regression test compares a SHA-256 digest over exhaustive reachable-state one-step transitions, seeded resets and truncation outcomes with the prior fallback implementation. The reference digest was generated twice and matched. The new Gymnasium installation attempts failed in this execution environment, so the official checker and the post-migration parity test have not run. On the old environment, all 232 tests passed after adding the new loss tests. The final archive still requires local `python -m pip install -r requirements-navigation.txt`, `python project.py check-gym`, `python project.py check`, and preferably `python project.py verify-core-fast` before submission. Do not describe the historical experiments as having used an installed Gymnasium package in this execution environment. See [all-unsafe refinement](ALL_UNSAFE_REFINEMENT.md) for new matched results.
+The environment subclasses `gymnasium.Env` with a `Discrete(4)` action space and a float32 `Box` observation space. `reset()` calls `super().reset(seed=seed)` and uses Gymnasium's seeded generator; invalid actions are rejected. Rewards, layouts, episode limits and transitions are unchanged. `python project.py check-gym` runs the official checker (with `skip_render_check=True`, since there is no render mode) and a regression test that compares a SHA-256 digest over all reachable one-step transitions, seeded resets and truncations against the pre-migration implementation. On 2026-12-05 the full test suite, including these checks, passed (252 tests; macOS, Python 3.14.4, Gymnasium 1.4.0, PyTorch 2.15.0). The experiments above were run before this migration. See [all-unsafe refinement](ALL_UNSAFE_REFINEMENT.md) for the latest matched results.
