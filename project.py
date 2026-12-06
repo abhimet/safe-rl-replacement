@@ -7,6 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 
 COMMANDS = {
+    "figures": ["figures.py"],
     "demo": ["navigation_study/navigation_demo.py", "demo"],
     "compare": ["navigation_study/navigation_demo.py", "demo", "--port", "8773", "--default-preset", "baselines"],
     "navigation": ["navigation_study/preference_demo.py", "--refinement"],
@@ -61,6 +62,7 @@ def main(argv=None):
   demo        Six-policy comparison (default)             http://127.0.0.1:8772
   compare     Main baseline comparison                    http://127.0.0.1:8773
   navigation  Navigation improvement comparison           http://127.0.0.1:8774
+  figures     Generate figures from saved CSVs (no training)
   verify      Gymnasium, saved models and original results (no training)
 
 Install dependencies: python -m pip install -r requirements-navigation.txt
@@ -82,7 +84,7 @@ Use Ctrl+C to stop a demonstration. See README.md for the research documentation
             print("Usage: python project.py verify\nRuns four saved-artifact and environment checks; no training.")
             return 0
         parser.error("verify takes no additional arguments")
-    if importlib.util.find_spec("gymnasium") is None:
+    if command != "figures" and importlib.util.find_spec("gymnasium") is None:
         print("Gymnasium is required. Install dependencies first:\n"
               "  python -m pip install -r requirements-navigation.txt", file=sys.stderr)
         return 1

@@ -116,6 +116,14 @@ python project.py verify
 
 This workflow checks the Gymnasium environment, reference dynamics, saved-model trajectories, and original ten-seed evaluation without retraining.
 
+## Figures
+
+```bash
+python project.py figures
+```
+
+Generates the Study A plots and Study B outcomes in `figures/` using saved CSVs, without retraining. Use `training_curves_focused.png` for the three-method comparison in the report, or `training_curves.png` for all eleven configurations. The archived result files remain unchanged.
+
 ## Training From Scratch (Optional)
 
 To reproduce the original controlled training protocol:

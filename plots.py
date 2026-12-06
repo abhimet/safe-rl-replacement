@@ -11,16 +11,19 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
 from replacement import FEEDBACK_MODES, METHODS  # noqa: E402
-from run_experiments import GROUPS, TUNING_GROUPS  # noqa: E402
+# Match the evaluation groups in run_experiments.py without importing training dependencies.
+GROUPS = ("unseen", "unseen_spiral", "familiar", "dev_clutter")
+TUNING_GROUPS = ("familiar", "dev_clutter")
 
 COLORS = {"fabr": "#257de0", "highest_q": "#f47230", "random_safe": "#00b894",
           "adaptive_mix": "#f2a600", "value_penalty": "#ee7fac", "unshielded": "#008a17",
           "fabr_fixed": "#6a4ce2", "fabr_v2": "#0b3c8c", "fabr_v2_fixedtarget": "#7fb2f0"}
-LABELS = {"fabr": "FABR v1", "fabr_fixed": "FABR v1 fixed-β (ablation)", "highest_q": "Highest-Q",
-          "random_safe": "Random safe", "adaptive_mix": "Adaptive mix",
-          "value_penalty": "Value + penalty", "unshielded": "Unshielded",
-          "fabr_v2": "FABR v2 (margin)", "fabr_v2_fixedtarget": "FABR v2 fixed-target (ablation)"}
-MODE_LABELS = {"none": "no feedback", "cf": "cf ORACLE", "credit": "credit", "margin": "margin"}
+LABELS = {"fabr": "Adaptive Replacement", "fabr_fixed": "Fixed Boltzmann",
+          "highest_q": "Highest-Q", "random_safe": "Random Safe",
+          "adaptive_mix": "Adaptive Mixture", "value_penalty": "Intervention Penalty",
+          "unshielded": "Unshielded", "fabr_v2": "Highest-Q + Margin",
+          "fabr_v2_fixedtarget": "Fixed-target Margin"}
+MODE_LABELS = {"none": "", "cf": "Counterfactual", "credit": "Credit", "margin": "Margin"}
 MODE_HATCH = {"none": "", "cf": "///", "credit": "...", "margin": ""}
 GROUP_TITLES = {g: t + ("*" if g in TUNING_GROUPS else "") for g, t in {
     "unseen": "Unseen (pillars, heldout 1–3)", "unseen_spiral": "Unseen: spiral",
@@ -32,7 +35,7 @@ TEXT, GRID = "#333333", "#e5e5e5"
 
 plt.rcParams.update({"font.size": 10, "axes.edgecolor": GRID, "axes.labelcolor": TEXT,
                      "xtick.color": TEXT, "ytick.color": TEXT, "axes.spines.top": False,
-                     "axes.spines.right": False, "figure.dpi": 150, "savefig.bbox": "tight"})
+                     "axes.spines.right": False, "figure.dpi": 300, "savefig.bbox": "tight"})
 
 
 def read_csv(path):
@@ -57,7 +60,10 @@ def color(name):
 
 def label(name):
     method, mode = split_name(name)
-    return LABELS[method] + (f" · {MODE_LABELS[mode]}" if mode else "")
+    if method in ("fabr_v2", "fabr_v2_fixedtarget"):
+        return LABELS[method]
+    suffix = MODE_LABELS.get(mode, "")
+    return LABELS[method] + (f" + {suffix}" if suffix else "")
 
 
 def hatch(name):
@@ -118,8 +124,10 @@ def outcomes(agg, out):
         ax.set_title(GROUP_TITLES[group], fontsize=10, color=TEXT)
     axes[0].set_yticks(y)
     axes[0].set_yticklabels([label(m) for m in methods])
-    axes[-1].legend(loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=3, frameon=False)
-    fig.suptitle("How shield-OFF episodes end", color=TEXT, x=0.02, ha="left")
+    handles, names = axes[0].get_legend_handles_labels()
+    fig.legend(handles, names, loc="lower center", ncol=3, frameon=False)
+    fig.subplots_adjust(bottom=0.15)
+    fig.suptitle("Shield-off evaluation outcomes", color=TEXT, x=0.02, ha="left")
     fig.text(0.02, -0.02, TUNING_NOTE, fontsize=8, color=TEXT)
     fig.savefig(out / "outcomes.png")
     plt.close(fig)
@@ -151,13 +159,15 @@ def binned_training(results, bins=40):
     return curves
 
 
-def training_curves(results, out):
+def training_curves(results, out, focused=False):
     curves = binned_training(results)
     panels = (("greedy_unsafe", "Greedy policy proposes an unsafe move\n(fraction of steps)"),
               ("interventions", "Shield interventions\n(fraction of steps)"))
-    fig, axes = plt.subplots(1, 2, figsize=(10, 3.6))
+    fig, axes = plt.subplots(1, 2, figsize=(10, 5.0))
     for ax, (field, title) in zip(axes, panels):
         for method in present(curves):
+            if focused and method not in ("highest_q@none", "fabr@none", "fabr_v2@margin"):
+                continue
             if split_name(method)[0] == "unshielded" and field == "interventions":
                 continue
             ax.plot(curves[method]["x"], np.mean(curves[method][field], axis=0), color=color(method),
@@ -167,8 +177,13 @@ def training_curves(results, out):
         ax.set_xlabel("Environment steps")
         ax.grid(color=GRID, linewidth=0.8)
         ax.set_ylim(bottom=0)
-    axes[1].legend(frameon=False, fontsize=8)
-    fig.savefig(out / "training_curves.png")
+        from matplotlib.ticker import PercentFormatter
+        ax.yaxis.set_major_formatter(PercentFormatter(1))
+        ax.ticklabel_format(axis="x", style="plain")
+    handles, names = axes[0].get_legend_handles_labels()
+    fig.legend(handles, names, loc="lower center", ncol=3, frameon=False, fontsize=9)
+    fig.tight_layout(rect=(0, 0.23, 1, 1))
+    fig.savefig(out / ("training_curves_focused.png" if focused else "training_curves.png"))
     plt.close(fig)
 
 
@@ -200,21 +215,23 @@ def beta_trace(results, out):
                        label=f"{label(fixed_name)} (β = {fixed:.2f})")
     ax.set_xlabel("Environment steps")
     ax.set_ylabel("β (inverse temperature)")
-    ax.set_title("FABR v1 adapts β to the agent's unsafe-proposal rate", fontsize=10, color=TEXT, loc="left")
+    ax.set_title("Adaptive replacement: inverse temperature during training", fontsize=10, color=TEXT, loc="left")
     ax.grid(color=GRID, linewidth=0.8)
-    ax.legend(frameon=False, fontsize=8, loc="lower right")
+    ax.legend(frameon=False, fontsize=8, loc="upper center", bbox_to_anchor=(0.5, -0.22), ncol=2)
     fig.savefig(out / "fabr_beta.png")
     plt.close(fig)
 
 
-def main(results="results/core"):
+def main(results="results/core", output=None):
     results = Path(results)
-    out = results / "figures"
-    out.mkdir(exist_ok=True)
+    out = Path(output) if output else results / "figures"
+    out.mkdir(parents=True, exist_ok=True)
     agg = [r for r in read_csv(results / "aggregate.csv") if r["group"] in GROUPS]
     success_by_group(agg, out)
     outcomes(agg, out)
     training_curves(results, out)
+    if {"highest_q@none", "fabr@none", "fabr_v2@margin"}.issubset(binned_training(results)):
+        training_curves(results, out, focused=True)
     beta_trace(results, out)
     print(f"Figures written to {out}/")
 
@@ -222,4 +239,5 @@ def main(results="results/core"):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--results", default="results/core")
+    p.add_argument("--output", default=None)
     main(**vars(p.parse_args()))
