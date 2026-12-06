@@ -86,3 +86,12 @@ python reproduce.py core
 ```
 
 Reproduces the controlled training experiment from scratch. Results may vary across hardware and software environments.
+
+
+## References
+
+- Alshiekh, M., et al. (2018). [Safe Reinforcement Learning via Shielding](https://doi.org/10.1609/aaai.v32i1.11797). AAAI.
+- Hester, T., et al. (2018). [Deep Q-Learning from Demonstrations](https://doi.org/10.1609/aaai.v32i1.11757). AAAI.
+- Mnih, V., et al. (2015). [Human-Level Control Through Deep Reinforcement Learning](https://doi.org/10.1038/nature14236). Nature.
+- Ng, A. Y., Harada, D., & Russell, S. J. (1999). Policy Invariance Under Reward Transformations: Theory and Application to Reward Shaping. ICML.
+- Van Hasselt, H., Guez, A., & Silver, D. (2016). [Deep Reinforcement Learning with Double Q-Learning](https://doi.org/10.1609/aaai.v30i1.10295). AAAI.
