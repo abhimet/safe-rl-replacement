@@ -33,20 +33,9 @@ Here `d(s)` is the shortest-path distance to the goal, `d_max` is the maximum re
 
 ## Shielded learning architecture
 
-```mermaid
-flowchart TD
-    A[Observation] --> B[Double DQN]
-    B --> C[Proposed action]
-    C --> D{Safe action?}
-    D -->|Yes| E[Execute action]
-    D -->|No| F[Replacement rule]
-    F --> E
-    E --> G[Transition and reward]
-    G --> H[Replay buffer]
-    D -->|Intervention information| H
-    H --> I[TD loss and optional corrective feedback]
-    I --> B
-```
+
+<img width="652" height="512" alt="Screenshot 2026-12-07 at 2 17 52 PM" src="https://github.com/user-attachments/assets/f20bb356-3613-4f13-8a1f-79c148dbb284" />
+
 
 The diagram shows shielded training. The exact shield checks whether the proposed move stays in bounds and avoids walls. Safe proposals pass through; unsafe proposals are replaced. The replay buffer retains the relevant transition and intervention information. Replacement determines what the agent executes, while feedback determines what it learns about the rejected proposal. At shield-off evaluation, the policy's selected action is executed directly.
 
