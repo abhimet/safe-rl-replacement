@@ -10,6 +10,7 @@ COMMANDS = {
     "figures": ["figures.py"],
     "demo": ["navigation_study/navigation_demo.py", "demo"],
 }
+
 RESEARCH_COMMANDS = {
     "check": ["navigation_study/validate_navigation_results.py"],
     "check-gym": ["-m", "pytest", "-q", "tests/test_gymnasium_contract.py"],
@@ -34,33 +35,39 @@ def verify():
         ("Saved artifacts and safety trajectories", RESEARCH_COMMANDS["check"]),
         ("Original ten-seed evaluation", RESEARCH_COMMANDS["verify-core-fast"]),
     )
+
     failed = []
+
     for label, command in checks:
         print(f"\n=== {label} ===", flush=True)
         if run(command):
             failed.append(label)
+
     if failed:
         print("\nVerification failed: " + "; ".join(failed), file=sys.stderr)
         return 1
+
     print("\nPASS: all three verification stages. No models retrained.")
     return 0
 
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
+
     parser = argparse.ArgumentParser(
-        description = "MSML635 — Learning-aware action replacement",
-        formatter_class = argparse.RawDescriptionHelpFormatter,
+        description="MSML635 — Learning-aware action replacement",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""Commands:
   demo        Main demonstration (default)             http://127.0.0.1:8772
   figures     Generate figures from saved CSVs (no training)
   verify      Gymnasium, saved models and original results (no training)
 
-
 Install dependencies: python -m pip install -r requirements-navigation.txt
 Use Ctrl+C to stop a demonstration. See README.md for the research documentation.""",
     )
+
     parser.add_argument("command", nargs="?", default="demo", metavar="command")
+
     if not argv or argv[0].startswith("-"):
         if argv and argv[0] in ("-h", "--help"):
             parser.print_help()
@@ -68,20 +75,34 @@ Use Ctrl+C to stop a demonstration. See README.md for the research documentation
         command, extra = "demo", argv
     else:
         command, extra = argv[0], argv[1:]
+
     commands = {**COMMANDS, **RESEARCH_COMMANDS}
+
     if command not in commands and command != "verify":
         parser.error(f"unknown command {command!r}; see --help")
+
     if command == "verify" and extra:
         if extra in (["--help"], ["-h"]):
             print("Usage: python project.py verify\nRuns three saved-artifact and environment checks; no training.")
             return 0
         parser.error("verify takes no additional arguments")
+
     if command != "figures" and importlib.util.find_spec("gymnasium") is None:
-        print("Gymnasium is required. Install dependencies first:\n"
-              "  python -m pip install -r requirements-navigation.txt", file=sys.stderr)
+        print(
+            "Gymnasium is required. Install dependencies first:\n"
+            "  python -m pip install -r requirements-navigation.txt",
+            file=sys.stderr,
+        )
         return 1
+
     try:
+        if command == "demo":
+            print("Starting demo and loading saved models...", flush=True)
+            print("No retraining is required.", flush=True)
+            print("Open http://127.0.0.1:8772 when ready.", flush=True)
+
         return verify() if command == "verify" else run(commands[command], extra)
+
     except KeyboardInterrupt:
         return 130
 
