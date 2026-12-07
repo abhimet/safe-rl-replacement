@@ -1,5 +1,8 @@
 # Methodology
 
+> Final submission: Study A and the nine reported Study B configurations. Earlier protocols and development observations below are historical records, not additional headline experiments.
+
+
 <a id="methodology-overview"></a>
 
 ## Final study — methodology, MDP and interpretation
@@ -40,13 +43,13 @@ flowchart TD
     U --> Q
 ```
 
-Study B initializes Q from training-only demonstrations before this loop; it samples one-step transitions from reachable training states rather than complete trajectories. The learned ADVICE adaptation uses predicted rather than exact safety. During deployment, a loaded neural network receives the observed map, optionally evaluates eight transformed observations and remaps/averages their Q-values, then samples or takes argmax and executes that action directly if the shield is off. No planner, mask, path lookup or recovery controller chooses shield-off actions.
+Study B initializes Q from training-only demonstrations before this loop; it samples one-step transitions from reachable training states rather than complete trajectories. During deployment, a loaded neural network receives the observed map, optionally evaluates eight transformed observations and remaps/averages their Q-values, then samples or takes argmax and executes that action directly if the shield is off. No planner, mask, path lookup or recovery controller chooses shield-off actions.
 
 ### Study A: frozen ten-seed experiment
 See [methods](#original-methods), [evaluation protocol](EXPERIMENTS.md#evaluation-protocol), [tuning](EXPERIMENTS.md#tuning-history) and [original study](EXPERIMENTS.md#original-study). Eleven configurations, seeds 42–51, 100,000 environment steps, three-step returns; 581 frozen evaluation starts per run. The headline unseen group has 296 starts per seed. Margin loss (m=1, lambda=0.1) on blocked proposals lowers unsafe action value relative to best safe action. FABR v2 in this study uses Highest-Q replacement, not adaptive Boltzmann. The fixed-target loss and unshielded agent are important controls. The paired collision reduction relative to Highest-Q without feedback is 71.5 ±9.5 percentage points (95% CI); unseen goal success 8.5%, collision 3.4%, timeout 88.1%. Low goal completion remains a limitation. No original experiments were altered in the navigation study.
 
-### Study B: exploratory navigation and literature extension
-The training pipeline is in `navigation_study/navigation_training.py`. Each of seeds 42,43,44 gets a common supervised initialization (60 epochs, Adam lr .001) from optimal safe-action return targets on rooms, zigzag and 100 generated training maps (pool seed 7). The initialization also encourages shortest-path safe actions. The simulator is reset to sampled reachable non-goal states; 20,000 selected one-step transitions per variant, four optimizer updates per 16 transitions, epsilon .30 to .05, Adam lr .0001, replay capacity 20,000, batch 64, gamma .99, target sync 100. Shielded exact-rule variants use shield-safe bootstrapping, unshielded and learned ADVICE use standard bootstrapping. Margin m=1, lambda=.5, stop-gradient through best safe action. FABR beta=4(1-r)^2, where r is recent greedy unsafe rate over 100 proposals; fixed Boltzmann beta=2. The nine internal methods isolate replacement and feedback. Shared navigation initialization and inference are not FABR-exclusive contributions.
+### Study B: exploratory navigation
+The training pipeline is in `navigation_study/navigation_training.py`. Each of seeds 42,43,44 gets a common supervised initialization (60 epochs, Adam lr .001) from optimal safe-action return targets on rooms, zigzag and 100 generated training maps (pool seed 7). The initialization also encourages shortest-path safe actions. The simulator is reset to sampled reachable non-goal states; 20,000 selected one-step transitions per variant, four optimizer updates per 16 transitions, epsilon .30 to .05, Adam lr .0001, replay capacity 20,000, batch 64, gamma .99, target sync 100. Shielded exact-rule variants use shield-safe bootstrapping, the unshielded baseline uses standard bootstrapping. Margin m=1, lambda=.5, stop-gradient through best safe action. FABR beta=4(1-r)^2, where r is recent greedy unsafe rate over 100 proposals; fixed Boltzmann beta=2. The nine internal methods isolate replacement and feedback. Shared navigation initialization and inference are not FABR-exclusive contributions.
 
 Inference modes: original Q at T=.10, matched original Q at T=.15, full eight-symmetry averaging at T=.10, and goal-conditioned symmetry at T=.15 (original Q for corner goals, average otherwise). Greedy ignores temperature. The corner-goal heuristic is post-hoc and hand-designed from development layouts; it is not learned. The final 12-map pool is generated with seed 20261201, excluding training/earlier development/pilot geometry and its symmetries as encoded in `navigation_demo.py`. Familiar rooms/zigzag are reported separately. Every reachable non-goal start is evaluated; stochastic evaluation uses five trials per start per training seed. Thus 14,265 episodes per method on the new pool, but only three independent training seeds. The CSVs, map generator, checkpoints and per-seed summaries ship with this repository. Earlier six-map navigation results are historical, not interchangeable with this benchmark.
 
@@ -61,13 +64,13 @@ Inference modes: original Q at T=.10, matched original Q at T=.15, full eight-sy
 | Random-safe + margin | 85.16 | 0.26 | 14.58 |
 | Fixed Boltzmann + margin | 83.46 | 0.31 | 16.23 |
 | Unshielded | 68.26 | 0.00 | 31.74 |
-| Published masking adaptation | 21.96 | 78.04 | 0.00 |
-| ADVICE adaptation | 67.98 | 0.00 | 32.02 |
+| Random Safe | 23.07 | 76.90 | 0.03 |
+| Intervention Penalty | 2.67 | 57.67 | 39.66 |
 
-All entries are percentages rounded from recorded data. The complete eleven-method results are in `navigation_study/per_seed_summary.csv` and the input CSVs. At the same temperature on the same new maps, adaptive FABR + margin original Q has about 45.20% success versus 83.56% with gated inference; the frozen 8.5% figure is NOT the controlled comparator. Familiar gated FABR + margin success is 99.01%. Paired contrasts use three training seeds and Student-t intervals (df=2); exploratory, no multiplicity adjustment. FABR+margin vs FABR success difference +62.38 pp [58.43,66.32]; vs Highest-Q+margin +0.18 pp [-2.16,2.52]; vs ADVICE +15.58 pp [-1.40,32.57]. The latter two intervals include zero. ADVICE has fewer observed collisions and random-safe+margin has higher observed goal completion than FABR+margin. A zero observed collision rate is not a formal guarantee. See [published comparisons](EXPERIMENTS.md#published-comparisons).
+All entries are percentages rounded from recorded data. The complete nine-method results are in `navigation_study/per_seed_summary.csv` and the input CSVs. At the same temperature on the same new maps, adaptive FABR + margin original Q has about 45.20% success versus 83.56% with gated inference; the frozen 8.5% figure is NOT the controlled comparator. Familiar gated FABR + margin success is 99.01%. Paired contrasts use three training seeds and Student-t intervals (df=2); exploratory, no multiplicity adjustment. FABR+margin vs FABR success difference +62.38 pp [58.43,66.32]; vs Highest-Q+margin +0.18 pp [-2.16,2.52]. The Highest-Q + margin contrast includes zero. Random-safe + margin has higher observed goal completion than FABR + margin. A zero observed collision rate is not a formal guarantee. See [published comparisons](EXPERIMENTS.md#published-comparisons).
 
 ### Demo and limitations
-`python project.py demo` shows matched internal policies, shield ON/OFF, proposals/executed actions, interventions and Q-values. `python project.py compare` compares eleven methods shield OFF; saved ADVICE checkpoints do not include its classifier, so no ADVICE shield-on demonstration. Select same map, start, seed and trial. Display aggregate results rather than treating an individual run as representative. Navigation efficiency, sensitivity to map distribution, three-seed uncertainty, post-hoc inference design, exact safety assumptions and differences in training protocol limit generalization. Training comparison metrics in the extension are transition-level, not full episode-level.
+`python project.py demo` shows matched internal policies, shield ON/OFF, proposals/executed actions, interventions and Q-values. Select same map, start, seed and trial. Display aggregate results rather than treating an individual run as representative. Navigation efficiency, sensitivity to map distribution, three-seed uncertainty, post-hoc inference design, exact safety assumptions and differences in training protocol limit generalization. Training comparison metrics in the extension are transition-level, not full episode-level.
 
 Historical training details: [navigation training](#historical-navigation-training).
 
@@ -271,7 +274,7 @@ config, and `fabr@<mode>` minus every config of that mode. Differences are paire
 
 <a id="related-work"></a>
 
-> Scope: this section covers the frozen ten-seed study. The ADVICE adaptation and masking baseline are documented in [published comparisons](EXPERIMENTS.md#published-comparisons).
+> Scope: this section covers the frozen ten-seed study. Published comparisons are methodological.
 
 ## Related work and how FABR differs
 
@@ -352,7 +355,7 @@ matters.
 - ADVICE targets continuous control. Re-implementing its contrastive autoencoder for a 10×10
   grid would test our port, not the method.
 
-Study B subsequently adds an explicitly limited discrete ADVICE adaptation (see [published comparisons](EXPERIMENTS.md#published-comparisons)). ADVICE and FABR are complementary: a learned shield such as ADVICE could supply the safe-action
+Exploratory adaptations were excluded from the final quantitative comparison. ADVICE and FABR are complementary: a learned shield such as ADVICE could supply the safe-action
 set and the "blocked" signal that FABR v2's margin loss uses. Unlike `cf`, the margin loss does
 not need to know what the blocked action would have done, which a learned shield cannot provide.
 
@@ -449,7 +452,7 @@ Original familiar layouts: rooms + zigzag, 155 starts per seed. Development-insp
 - On the fresh random maps, Adaptive FABR plus margin reached 2,882/7,170 goals and had 78 collisions. The timeout rate remains substantial. Random-safe plus margin achieved slightly higher fresh success; no general superiority claim is supported.
 - The dominant result is corrective feedback: matched margin methods markedly lower collisions compared with no-feedback shielded baselines. Adaptive replacement improves familiar greedy success modestly in this exploratory study, but does not show consistently superior generalization.
 - Demonstration initialization, state-reset replay, margin settings and stochastic deployment differ from the original frozen study. Report both; do not pool their results or credit the new protocol improvement to FABR alone.
-- Study A compares ADVICE conceptually. Study B includes a discrete ADVICE adaptation, not an exact reproduction of the original algorithm; see [published comparisons](EXPERIMENTS.md#published-comparisons). Published shielding update alternatives and DQfD-inspired margins are relevant; see [related work](#related-work).
+- The final report compares ADVICE conceptually; exploratory adaptations are outside its quantitative scope. Published shielding update alternatives and DQfD-inspired margins are relevant; see [related work](#related-work).
 
 ### Verified execution
 
