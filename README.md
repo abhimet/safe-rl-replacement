@@ -37,6 +37,26 @@ The demo supports:
 
 Pretrained checkpoints are included. No retraining is required.
 
+## Recommended Demo Walkthrough
+
+Launch the interactive demonstration:
+
+```bash
+python project.py
+```
+
+Open http://127.0.0.1:8772 once the server is ready.
+
+1. Select a layout, starting position, and training seed.
+2. Enable the shield and run the agents to observe safe navigation with external assistance.
+3. Disable the shield and rerun using the same settings.
+4. Compare Highest-Q and Adaptive Replacement with their corresponding margin-based configurations.
+5. Select an unseen layout to examine generalization.
+
+Observe the proposed actions, executed actions, collisions, goal completion, and Q-values. Compare the live behavior alongside the aggregate benchmark results.
+
+The demonstration uses saved model weights and requires no retraining. Individual runs illustrate agent behavior, while the reported experimental results summarize performance across multiple layouts and training seeds.
+
 ## Results
 
 ### Study A — Controlled Safety Evaluation
