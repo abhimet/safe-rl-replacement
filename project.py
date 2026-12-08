@@ -97,9 +97,7 @@ Use Ctrl+C to stop a demonstration. See README.md for the research documentation
 
     try:
         if command == "demo":
-            print("Starting demo and loading saved models...", flush=True)
-            print("No retraining is required.", flush=True)
-            print("Open http://127.0.0.1:8772 when ready.", flush=True)
+            print("Initializing demo. Please wait...", flush=True)
 
         return verify() if command == "verify" else run(commands[command], extra)
 
