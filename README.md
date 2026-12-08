@@ -6,7 +6,7 @@ University of Maryland — MSML635: Reinforcement Learning
 
 ## Overview
 
-This project investigates whether adaptive action replacement and corrective margin feedback can reduce safety shield dependence in reinforcement learning using Double DQN in a 10×10 GridWorld.
+This project investigates whether adaptive action replacement and corrective margin feedback can reduce safety shield dependence in reinforcement learning using Double DQN in a 10×10 GridWorld. The main contribution is the systematic comparison of adaptive replacement and corrective learning from safety interventions. Our results indicate that corrective margin feedback reduces shield dependence more consistently than adaptive replacement alone.
 
 ## Installation
 
@@ -26,7 +26,7 @@ On Windows, activate the environment using `.venv\Scripts\activate`.
 python project.py
 ```
 
-Open http://localhost:8772 in your browser.
+Open http://127.0.0.1:8772 in your browser.
 
 The demo supports:
 
@@ -38,12 +38,6 @@ The demo supports:
 Pretrained checkpoints are included. No retraining is required.
 
 ## Recommended Demo Walkthrough
-
-Launch the interactive demonstration:
-
-```bash
-python project.py
-```
 
 Open http://127.0.0.1:8772 once the server is ready.
 
